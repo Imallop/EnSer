@@ -48,7 +48,7 @@ public class AuthenticationService {
 
     public User login(gal.usc.etse.es.motorhome.model.dto.LoginRequest request) {
         Authentication auth = authenticationManager.authenticate(
-                UsernamePasswordAuthenticationToken.unauthenticated(request.username(), request.password()));
+                UsernamePasswordAuthenticationToken.unauthenticated(request.email(), request.password()));
         var user = userRepository.findByUsername(auth.getName())
                 .orElseThrow(() -> new UsernameNotFoundException(auth.getName()));
         return issueToken(user);

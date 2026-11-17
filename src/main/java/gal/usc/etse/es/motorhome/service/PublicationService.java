@@ -1,5 +1,8 @@
 package gal.usc.etse.es.motorhome.service;
 
+import gal.usc.etse.es.motorhome.exception.ResourceConflictException;
+import org.springframework.security.access.prepost.PreAuthorize;
+
 import gal.usc.etse.es.motorhome.exception.ResourceNotFoundException;
 import gal.usc.etse.es.motorhome.model.dto.PublicationRequest;
 import gal.usc.etse.es.motorhome.model.dto.PublicationResponse;
@@ -21,6 +24,7 @@ import java.time.LocalDateTime;
 
 @Service
 @Validated
+@PreAuthorize("isAuthenticated()")
 @Transactional(readOnly = true)
 public class PublicationService {
     private final PublicationRepository publications;
@@ -35,7 +39,7 @@ public class PublicationService {
 
     @Transactional
     public PublicationResponse create(@NotNull @Valid PublicationRequest request) {
-        User author = requireAuthor(request.authorUsername());
+        User author = requireAuthor(ResourceAccess.username());
         Route route = request.routeId() != null ? requireRoute(request.routeId()) : null;
 
         Publication publication = new Publication(
@@ -60,7 +64,7 @@ public class PublicationService {
     @Transactional
     public PublicationResponse update(@NotNull Long id, @NotNull @Valid PublicationRequest request) {
         Publication publication = requirePublication(id);
-        publication.setAuthor(requireAuthor(request.authorUsername()));
+        ResourceAccess.requireOwner(publication.getAuthor().getUsername());
         publication.setRoute(request.routeId() != null ? requireRoute(request.routeId()) : null);
         publication.setTitle(request.title());
         publication.setContent(request.content());
@@ -70,7 +74,9 @@ public class PublicationService {
 
     @Transactional
     public void delete(@NotNull Long id) {
-        publications.delete(requirePublication(id));
+        Publication publication = requirePublication(id);
+        ResourceAccess.requireOwner(publication.getAuthor().getUsername());
+        publications.delete(publication);
     }
 
     private User requireAuthor(String username) {
@@ -79,8 +85,13 @@ public class PublicationService {
     }
 
     private Route requireRoute(Long routeId) {
-        return routes.findById(routeId)
+        Route route = routes.findForUpdate(routeId)
                 .orElseThrow(() -> new ResourceNotFoundException("La ruta no existe"));
+        ResourceAccess.requireOwner(route.getOwner().getUsername());
+        if (Boolean.TRUE.equals(route.getPrivateRoute())) {
+            throw new ResourceConflictException("Solo se puede publicar una ruta pública");
+        }
+        return route;
     }
 
     private Publication requirePublication(Long id) {

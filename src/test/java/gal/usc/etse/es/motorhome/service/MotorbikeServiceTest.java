@@ -22,7 +22,18 @@ class MotorbikeServiceTest {
     private final UserRepository users = mock(UserRepository.class);
     private final MotorbikeService service = new MotorbikeService(bikes, users);
     private final User owner = new User("ana", "secret-hash", "Ana", "ana@example.test");
-    private final MotorbikeRequest request = new MotorbikeRequest("ana", "Honda", "CB500", 2020);
+    private final MotorbikeRequest request = new MotorbikeRequest("Honda", "CB500", 2020);
+
+    @org.junit.jupiter.api.BeforeEach
+    void authenticate() {
+        org.springframework.security.core.context.SecurityContextHolder.getContext().setAuthentication(
+            org.springframework.security.authentication.UsernamePasswordAuthenticationToken.authenticated("ana", null, List.of()));
+    }
+
+    @org.junit.jupiter.api.AfterEach
+    void clearAuthentication() {
+        org.springframework.security.core.context.SecurityContextHolder.clearContext();
+    }
 
     @Test
     void createsForExistingOwnerAndReturnsOnlyPublicData() {
@@ -40,8 +51,8 @@ class MotorbikeServiceTest {
 
     @Test
     void rejectsMissingOwnerWithoutSaving() {
-        when(users.findById("missing")).thenReturn(Optional.empty());
-        assertThrows(ResourceNotFoundException.class, () -> service.create(new MotorbikeRequest("missing", "Honda", "CB500", 2020)));
+        when(users.findById("ana")).thenReturn(Optional.empty());
+        assertThrows(ResourceNotFoundException.class, () -> service.create(new MotorbikeRequest("Honda", "CB500", 2020)));
         verifyNoInteractions(bikes);
     }
 
@@ -56,7 +67,19 @@ class MotorbikeServiceTest {
     }
 
     @Test
-    void readsListsUpdatesAndDeletesWithoutAuthenticatedUser() {
+    void anotherUserCanReadButCannotWrite() {
+        var bike = new Motorbike(new User("bruno", "hash", "Bruno", "b@example.test"), "Honda", "CB500", 2020);
+        bike.setId(2L);
+        when(bikes.findById(2L)).thenReturn(Optional.of(bike));
+        assertEquals("bruno", service.findById(2L).ownerUsername());
+        assertThrows(org.springframework.security.access.AccessDeniedException.class, () -> service.update(2L, request));
+        assertThrows(org.springframework.security.access.AccessDeniedException.class, () -> service.delete(2L));
+        verify(bikes, never()).save(any());
+        verify(bikes, never()).delete(any());
+    }
+
+    @Test
+    void ownerReadsListsUpdatesAndDeletes() {
         Motorbike bike = new Motorbike(owner, "Old", "Old", 2000);
         bike.setId(2L);
         when(users.findById("ana")).thenReturn(Optional.of(owner));

@@ -10,7 +10,8 @@ public record RouteResponse(
         String name,
         String description,
         Double distanceKm,
-        LocalDateTime createdAt) {
+        LocalDateTime createdAt,
+        boolean privateRoute) {
 
     public static RouteResponse from(Route route) {
         return new RouteResponse(
@@ -19,6 +20,7 @@ public record RouteResponse(
                 route.getName(),
                 route.getDescription(),
                 route.getDistanceKm(),
-                route.getCreatedAt());
+                route.getCreatedAt(),
+                Boolean.TRUE.equals(route.getPrivateRoute()));
     }
 }

@@ -1,5 +1,7 @@
 package gal.usc.etse.es.motorhome.service;
 
+import org.springframework.security.access.prepost.PreAuthorize;
+
 import gal.usc.etse.es.motorhome.exception.ResourceNotFoundException;
 import gal.usc.etse.es.motorhome.model.dto.MotorbikeRequest;
 import gal.usc.etse.es.motorhome.model.dto.MotorbikeResponse;
@@ -17,6 +19,7 @@ import org.springframework.validation.annotation.Validated;
 
 @Service
 @Validated
+@PreAuthorize("isAuthenticated()")
 @Transactional(readOnly = true)
 public class MotorbikeService {
     private final MotorbikeRepository motorbikes;
@@ -29,7 +32,7 @@ public class MotorbikeService {
 
     @Transactional
     public MotorbikeResponse create(@NotNull @Valid MotorbikeRequest request) {
-        User owner = requireOwner(request.ownerUsername());
+        User owner = requireOwner(ResourceAccess.username());
         return MotorbikeResponse.from(motorbikes.save(
                 new Motorbike(owner, request.brand(), request.model(), request.year())));
     }
@@ -45,7 +48,7 @@ public class MotorbikeService {
     @Transactional
     public MotorbikeResponse update(@NotNull Long id, @NotNull @Valid MotorbikeRequest request) {
         Motorbike motorbike = requireMotorbike(id);
-        motorbike.setOwner(requireOwner(request.ownerUsername()));
+        ResourceAccess.requireOwner(motorbike.getOwner().getUsername());
         motorbike.setBrand(request.brand());
         motorbike.setModel(request.model());
         motorbike.setYear(request.year());
@@ -54,7 +57,9 @@ public class MotorbikeService {
 
     @Transactional
     public void delete(@NotNull Long id) {
-        motorbikes.delete(requireMotorbike(id));
+        Motorbike motorbike = requireMotorbike(id);
+        ResourceAccess.requireOwner(motorbike.getOwner().getUsername());
+        motorbikes.delete(motorbike);
     }
 
     private User requireOwner(String username) {

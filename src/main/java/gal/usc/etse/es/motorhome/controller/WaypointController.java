@@ -1,6 +1,5 @@
 package gal.usc.etse.es.motorhome.controller;
 
-import gal.usc.etse.es.motorhome.exception.ResourceNotFoundException;
 import gal.usc.etse.es.motorhome.model.dto.WaypointRequest;
 import gal.usc.etse.es.motorhome.model.dto.WaypointResponse;
 import gal.usc.etse.es.motorhome.service.WaypointService;
@@ -9,7 +8,6 @@ import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.web.PageableDefault;
 import org.springframework.http.HttpStatus;
-import org.springframework.http.ProblemDetail;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.servlet.support.ServletUriComponentsBuilder;
@@ -54,9 +52,4 @@ public class WaypointController {
         service.delete(id);
     }
 
-    @ExceptionHandler(ResourceNotFoundException.class)
-    @ResponseStatus(HttpStatus.NOT_FOUND)
-    public ProblemDetail notFound(ResourceNotFoundException exception) {
-        return ProblemDetail.forStatusAndDetail(HttpStatus.NOT_FOUND, exception.getMessage());
-    }
 }

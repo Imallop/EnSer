@@ -28,12 +28,6 @@ public class JWTFilter extends OncePerRequestFilter {
     }
 
     @Override
-    protected boolean shouldNotFilter(HttpServletRequest request) {
-        String path = request.getRequestURI().substring(request.getContextPath().length());
-        return path.equals("/motorbikes") || path.startsWith("/motorbikes/");
-    }
-
-    @Override
     protected void doFilterInternal(
             @NonNull HttpServletRequest request,
             @NonNull HttpServletResponse response,
@@ -56,7 +50,7 @@ public class JWTFilter extends OncePerRequestFilter {
 
         UsernamePasswordAuthenticationToken authentication = UsernamePasswordAuthenticationToken.authenticated(
                 user.id(),
-                user.name(),
+                null,
                 user.id() == null ? java.util.List.<org.springframework.security.core.GrantedAuthority>of()
                         : java.util.List.of(new SimpleGrantedAuthority("ROLE_USER")));
 

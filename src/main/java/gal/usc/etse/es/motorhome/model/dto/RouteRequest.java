@@ -4,8 +4,8 @@ import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
 
 public record RouteRequest(
-        @NotBlank String ownerUsername,
         @NotBlank String name,
         String description,
-        @NotNull Double distanceKm) {
+        @NotNull Double distanceKm,
+        @NotNull Boolean privateRoute) {
 }

@@ -1,5 +1,8 @@
 package gal.usc.etse.es.motorhome.service;
 
+import gal.usc.etse.es.motorhome.exception.ResourceConflictException;
+import org.springframework.security.access.prepost.PreAuthorize;
+
 import gal.usc.etse.es.motorhome.exception.ResourceNotFoundException;
 import gal.usc.etse.es.motorhome.model.dto.CommentRequest;
 import gal.usc.etse.es.motorhome.model.dto.CommentResponse;
@@ -21,6 +24,7 @@ import java.time.LocalDateTime;
 
 @Service
 @Validated
+@PreAuthorize("isAuthenticated()")
 @Transactional(readOnly = true)
 public class CommentService {
     private final CommentRepository comments;
@@ -35,7 +39,7 @@ public class CommentService {
 
     @Transactional
     public CommentResponse create(@NotNull @Valid CommentRequest request) {
-        User author = requireAuthor(request.authorUsername());
+        User author = requireAuthor(ResourceAccess.username());
         Publication publication = requirePublication(request.publicationId());
 
         Comment comment = new Comment(
@@ -58,15 +62,21 @@ public class CommentService {
     @Transactional
     public CommentResponse update(@NotNull Long id, @NotNull @Valid CommentRequest request) {
         Comment comment = requireComment(id);
-        comment.setAuthor(requireAuthor(request.authorUsername()));
-        comment.setPublication(requirePublication(request.publicationId()));
+        ResourceAccess.requireOwner(comment.getAuthor().getUsername());
+        if (!comment.getPublication().getId().equals(request.publicationId())) {
+            throw new ResourceConflictException("No se puede mover un comentario a otra publicación");
+        }
         comment.setContent(request.content());
         return CommentResponse.from(comments.save(comment));
     }
 
     @Transactional
     public void delete(@NotNull Long id) {
-        comments.delete(requireComment(id));
+        Comment comment = requireComment(id);
+        if (!ResourceAccess.username().equals(comment.getAuthor().getUsername())) {
+            ResourceAccess.requireOwner(comment.getPublication().getAuthor().getUsername());
+        }
+        comments.delete(comment);
     }
 
     private User requireAuthor(String username) {

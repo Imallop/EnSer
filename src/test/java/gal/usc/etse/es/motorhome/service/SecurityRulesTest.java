@@ -1,0 +1,123 @@
+package gal.usc.etse.es.motorhome.service;
+
+import gal.usc.etse.es.motorhome.exception.*;
+import gal.usc.etse.es.motorhome.model.dto.*;
+import gal.usc.etse.es.motorhome.model.entity.*;
+import gal.usc.etse.es.motorhome.repository.*;
+import org.junit.jupiter.api.*;
+import org.springframework.data.domain.*;
+import org.springframework.security.access.AccessDeniedException;
+import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
+import org.springframework.security.core.context.SecurityContextHolder;
+
+import java.time.LocalDateTime;
+import java.util.*;
+import static org.junit.jupiter.api.Assertions.*;
+import static org.mockito.Mockito.*;
+
+class SecurityRulesTest {
+    final UserRepository users = mock(UserRepository.class);
+    final RouteRepository routes = mock(RouteRepository.class);
+    final PublicationRepository publications = mock(PublicationRepository.class);
+    final CommentRepository comments = mock(CommentRepository.class);
+    final WaypointRepository waypoints = mock(WaypointRepository.class);
+    final RouteService routeService = new RouteService(routes, users, publications);
+    final PublicationService publicationService = new PublicationService(publications, users, routes);
+    final CommentService commentService = new CommentService(comments, users, publications);
+    final WaypointService waypointService = new WaypointService(waypoints, routes);
+    final gal.usc.etse.es.motorhome.model.entity.User ana = new gal.usc.etse.es.motorhome.model.entity.User("ana", "hash", "Ana", "ana@example.test");
+    final gal.usc.etse.es.motorhome.model.entity.User bruno = new gal.usc.etse.es.motorhome.model.entity.User("bruno", "hash", "Bruno", "bruno@example.test");
+    Route route;
+    Publication publication;
+    Comment comment;
+    Waypoint waypoint;
+
+    @BeforeEach void setup() {
+        SecurityContextHolder.getContext().setAuthentication(
+            UsernamePasswordAuthenticationToken.authenticated("ana", null, List.of()));
+        route = new Route(bruno, "Ruta", "Descripción", 10.0, LocalDateTime.now()); route.setId(1L);
+        publication = new Publication(bruno, route, "Título", "Texto", null, LocalDateTime.now()); publication.setId(2L);
+        comment = new Comment(bruno, publication, "Texto", LocalDateTime.now()); comment.setId(3L);
+        waypoint = new Waypoint(route, "Punto", 42.0, -8.0, "Descripción"); waypoint.setId(4L);
+        when(users.findById("ana")).thenReturn(Optional.of(ana));
+        when(routes.findById(1L)).thenReturn(Optional.of(route));
+        when(routes.findForUpdate(1L)).thenReturn(Optional.of(route));
+        when(publications.findById(2L)).thenReturn(Optional.of(publication));
+        when(comments.findById(3L)).thenReturn(Optional.of(comment));
+        when(waypoints.findById(4L)).thenReturn(Optional.of(waypoint));
+    }
+    @AfterEach void clear() { SecurityContextHolder.clearContext(); }
+
+    @Test void publicRoutesAreReadableButOnlyOwnerCanWrite() {
+        assertEquals(1L, routeService.findById(1L).id());
+        assertThrows(AccessDeniedException.class, () -> routeService.update(1L, new RouteRequest("Otra", null, 5.0, false)));
+        assertThrows(AccessDeniedException.class, () -> routeService.delete(1L));
+        assertThrows(AccessDeniedException.class, () -> waypointService.update(4L, new WaypointRequest(1L, "Otra", 42.0, -8.0, null)));
+        assertThrows(AccessDeniedException.class, () -> waypointService.delete(4L));
+        assertThrows(AccessDeniedException.class, () -> waypointService.create(new WaypointRequest(1L, "Otra", 42.0, -8.0, null)));
+        verify(routes, never()).delete(any()); verify(waypoints, never()).save(any()); verify(waypoints, never()).delete(any());
+    }
+    @Test void privateRoutesAndWaypointsAreHiddenFromOtherUsers() {
+        route.setPrivateRoute(true);
+        assertThrows(ResourceNotFoundException.class, () -> routeService.findById(1L));
+        assertThrows(ResourceNotFoundException.class, () -> waypointService.findById(4L));
+        route.setOwner(ana);
+        assertTrue(routeService.findById(1L).privateRoute());
+        assertEquals(4L, waypointService.findById(4L).id());
+    }
+    @Test void listsFilterVisibilityBeforePagination() {
+        var page = PageRequest.of(0, 10);
+        when(routes.findVisible("ana", page)).thenReturn(Page.empty(page));
+        when(waypoints.findVisible("ana", page)).thenReturn(Page.empty(page));
+        assertEquals(0, routeService.list(page).getTotalElements());
+        assertEquals(0, waypointService.list(page).getTotalElements());
+        verify(routes).findVisible("ana", page); verify(waypoints).findVisible("ana", page);
+    }
+    @Test void publishingRequiresOwnPublicRoute() {
+        var request = new PublicationRequest(1L, "Título", "Texto", null);
+        assertThrows(AccessDeniedException.class, () -> publicationService.create(request));
+        route.setOwner(ana); route.setPrivateRoute(true);
+        assertThrows(ResourceConflictException.class, () -> publicationService.create(request));
+        verify(publications, never()).save(any());
+        route.setPrivateRoute(false);
+        when(publications.save(any())).thenAnswer(i -> i.getArgument(0));
+        assertEquals("ana", publicationService.create(request).authorUsername());
+    }
+    @Test void publishedRouteCannotBecomePrivate() {
+        route.setOwner(ana); when(publications.existsByRouteId(1L)).thenReturn(true);
+        assertThrows(ResourceConflictException.class, () -> routeService.update(1L, new RouteRequest("Ruta", null, 10.0, true)));
+        assertFalse(route.getPrivateRoute()); verify(routes, never()).save(any());
+    }
+    @Test void deletingRouteDetachesAndPreservesPublications() {
+        route.setOwner(ana); when(publications.findByRouteId(1L)).thenReturn(List.of(publication));
+        routeService.delete(1L);
+        assertNull(publication.getRoute()); verify(routes).delete(route); verify(publications, never()).delete(any());
+    }
+    @Test void onlyAuthorCanEditAndDeletePublication() {
+        assertThrows(AccessDeniedException.class, () -> publicationService.update(2L, new PublicationRequest(null, "Otra", "Texto", null)));
+        assertThrows(AccessDeniedException.class, () -> publicationService.delete(2L));
+        verify(publications, never()).save(any()); verify(publications, never()).delete(any());
+        publication.setAuthor(ana); publicationService.delete(2L); verify(publications).delete(publication);
+    }
+    @Test void publicationOwnerCanDeleteButCannotEditOthersComment() {
+        publication.setAuthor(ana);
+        assertThrows(AccessDeniedException.class, () -> commentService.update(3L, new CommentRequest(2L, "Otro texto")));
+        commentService.delete(3L); verify(comments).delete(comment); verify(comments, never()).save(any());
+    }
+    @Test void unrelatedUserCannotDeleteComment() {
+        assertThrows(AccessDeniedException.class, () -> commentService.delete(3L));
+        verify(comments, never()).delete(any());
+    }
+    @Test void commentAuthorCanEditAndDeleteButCannotMoveIt() {
+        comment.setAuthor(ana);
+        assertThrows(ResourceConflictException.class, () -> commentService.update(3L, new CommentRequest(99L, "Otro")));
+        when(comments.save(comment)).thenReturn(comment);
+        assertEquals("Editado", commentService.update(3L, new CommentRequest(2L, "Editado")).content());
+        commentService.delete(3L); verify(comments).delete(comment);
+    }
+    @Test void emailLoginResolvesInternalUsername() {
+        when(users.findByEmail("ana@example.test")).thenReturn(Optional.of(ana));
+        var details = new UserService(users).loadUserByUsername("ana@example.test");
+        assertEquals("ana", details.getUsername());
+    }
+}

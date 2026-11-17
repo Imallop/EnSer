@@ -1,0 +1,36 @@
+package gal.usc.etse.es.motorhome.controller;
+
+import gal.usc.etse.es.motorhome.exception.*;
+import org.springframework.http.*;
+import org.springframework.web.bind.annotation.*;
+import org.springframework.web.bind.MethodArgumentNotValidException;
+import org.springframework.security.access.AccessDeniedException;
+import org.springframework.security.core.AuthenticationException;
+
+@RestControllerAdvice
+public class ApiExceptionHandler {
+    @ExceptionHandler(ResourceNotFoundException.class)
+    public ProblemDetail notFound(ResourceNotFoundException error) {
+        return ProblemDetail.forStatusAndDetail(HttpStatus.NOT_FOUND, error.getMessage());
+    }
+    @ExceptionHandler(ResourceConflictException.class)
+    public ProblemDetail conflict(ResourceConflictException error) {
+        return ProblemDetail.forStatusAndDetail(HttpStatus.CONFLICT, error.getMessage());
+    }
+    @ExceptionHandler(org.springframework.dao.DataIntegrityViolationException.class)
+    public ProblemDetail integrity() {
+        return ProblemDetail.forStatusAndDetail(HttpStatus.CONFLICT, "La operación entra en conflicto con los datos existentes");
+    }
+    @ExceptionHandler(AuthenticationException.class)
+    public ProblemDetail unauthenticated() {
+        return ProblemDetail.forStatusAndDetail(HttpStatus.UNAUTHORIZED, "Credenciales incorrectas o autenticación requerida");
+    }
+    @ExceptionHandler(AccessDeniedException.class)
+    public ProblemDetail forbidden() {
+        return ProblemDetail.forStatusAndDetail(HttpStatus.FORBIDDEN, "No tienes permiso para realizar esta operación");
+    }
+    @ExceptionHandler({MethodArgumentNotValidException.class, jakarta.validation.ConstraintViolationException.class})
+    public ProblemDetail invalidInput() {
+        return ProblemDetail.forStatusAndDetail(HttpStatus.BAD_REQUEST, "Los datos enviados no son válidos");
+    }
+}

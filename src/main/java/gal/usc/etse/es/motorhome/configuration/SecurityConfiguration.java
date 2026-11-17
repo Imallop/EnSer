@@ -30,13 +30,7 @@ public class SecurityConfiguration {
         return http
                 .authorizeHttpRequests(authorize -> authorize
                         .dispatcherTypeMatchers(jakarta.servlet.DispatcherType.ERROR).permitAll()
-                        .requestMatchers("/auth/**").permitAll()
-                        // CRUD público mientras se definen los requisitos de autenticación.
-                        .requestMatchers("/motorbikes", "/motorbikes/**").permitAll()
-                        .requestMatchers("/publications", "/publications/**").permitAll()
-                        .requestMatchers("/routes", "/routes/**").permitAll()
-                        .requestMatchers("/comments", "/comments/**").permitAll()
-                        .requestMatchers("/waypoints", "/waypoints/**").permitAll()
+                        .requestMatchers("/auth/login").permitAll()
                         .requestMatchers("/docs/**").permitAll()
                         .requestMatchers("/actuator/health",
                                 "/swagger-ui.html", "/swagger-ui/**",

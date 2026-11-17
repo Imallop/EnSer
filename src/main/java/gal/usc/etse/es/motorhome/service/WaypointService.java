@@ -1,5 +1,7 @@
 package gal.usc.etse.es.motorhome.service;
 
+import org.springframework.security.access.prepost.PreAuthorize;
+
 import gal.usc.etse.es.motorhome.exception.ResourceNotFoundException;
 import gal.usc.etse.es.motorhome.model.dto.WaypointRequest;
 import gal.usc.etse.es.motorhome.model.dto.WaypointResponse;
@@ -17,6 +19,7 @@ import org.springframework.validation.annotation.Validated;
 
 @Service
 @Validated
+@PreAuthorize("isAuthenticated()")
 @Transactional(readOnly = true)
 public class WaypointService {
     private final WaypointRepository waypoints;
@@ -30,6 +33,7 @@ public class WaypointService {
     @Transactional
     public WaypointResponse create(@NotNull @Valid WaypointRequest request) {
         Route route = requireRoute(request.routeId());
+        ResourceAccess.requireOwner(route.getOwner().getUsername());
 
         Waypoint waypoint = new Waypoint(
                 route,
@@ -46,13 +50,16 @@ public class WaypointService {
     }
 
     public Page<WaypointResponse> list(Pageable pageable) {
-        return waypoints.findAll(pageable).map(WaypointResponse::from);
+        return waypoints.findVisible(ResourceAccess.username(), pageable).map(WaypointResponse::from);
     }
 
     @Transactional
     public WaypointResponse update(@NotNull Long id, @NotNull @Valid WaypointRequest request) {
         Waypoint waypoint = requireWaypoint(id);
-        waypoint.setRoute(requireRoute(request.routeId()));
+        ResourceAccess.requireOwner(waypoint.getRoute().getOwner().getUsername());
+        Route destination = requireRoute(request.routeId());
+        ResourceAccess.requireOwner(destination.getOwner().getUsername());
+        waypoint.setRoute(destination);
         waypoint.setName(request.name());
         waypoint.setLatitude(request.latitude());
         waypoint.setLongitude(request.longitude());
@@ -62,16 +69,28 @@ public class WaypointService {
 
     @Transactional
     public void delete(@NotNull Long id) {
-        waypoints.delete(requireWaypoint(id));
+        Waypoint waypoint = requireWaypoint(id);
+        ResourceAccess.requireOwner(waypoint.getRoute().getOwner().getUsername());
+        waypoints.delete(waypoint);
+    }
+
+    private void checkVisibility(Route route) {
+        if (Boolean.TRUE.equals(route.getPrivateRoute()) && !route.getOwner().getUsername().equals(ResourceAccess.username())) {
+            throw new ResourceNotFoundException("La ruta no existe");
+        }
     }
 
     private Route requireRoute(Long routeId) {
-        return routes.findById(routeId)
+        Route route = routes.findById(routeId)
                 .orElseThrow(() -> new ResourceNotFoundException("La ruta del waypoint no existe"));
+        checkVisibility(route);
+        return route;
     }
 
     private Waypoint requireWaypoint(Long id) {
-        return waypoints.findById(id)
+        Waypoint waypoint = waypoints.findById(id)
                 .orElseThrow(() -> new ResourceNotFoundException("El waypoint no existe"));
+        checkVisibility(waypoint.getRoute());
+        return waypoint;
     }
 }

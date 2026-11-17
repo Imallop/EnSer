@@ -4,9 +4,8 @@ import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
 
-// Versión sin autenticación: el cliente indica un propietario existente.
+// El propietario se obtiene de la identidad autenticada.
 public record MotorbikeRequest(
-        @NotBlank String ownerUsername,
         @NotBlank String brand,
         @NotBlank String model,
         @NotNull @Min(1885) Integer year) { }

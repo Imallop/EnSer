@@ -28,12 +28,11 @@ import org.springframework.http.HttpHeaders;
 
 @OpenAPIDefinition(
         info = @Info(
-                title = "REST API de exemplo",
-                description = "REST API de exemplo para Enxeñaria de Servizos",
+                title = "Motorhome API",
+                description = "Motorhome API para Enxeñaria de Servizos",
                 summary = """
-                            Esta é unha API de exemplo para Enxeñaria de servizos.
-                            Todos os endpoits son de mentira, e o seu obxectivo e amosarvos
-                            un exemplo de como desenvolver unha API con Spring Boot
+                            Login mediante correo y contraseña. Los recursos requieren JWT.
+                            Solo el propietario puede modificar sus recursos.
                         """,
                 contact = @Contact(
                         name = "Victor Gallego",
@@ -48,20 +47,13 @@ import org.springframework.http.HttpHeaders;
         ),
         servers = {
                 @Server(
-                        url = "localhost:18080",
+                        url = "http://localhost:8080",
                         description = "API para desenvolvemento"
-                ),
-                @Server(
-                        url = "api.example.app",
-                        description = "API de produción"
                 )
         },
         security = {
                 @SecurityRequirement(
                         name = "jwt"
-                ),
-                @SecurityRequirement(
-                        name = "refresh"
                 ),
         }
 )

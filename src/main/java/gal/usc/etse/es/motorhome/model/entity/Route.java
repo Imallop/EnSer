@@ -35,6 +35,9 @@ public class Route {
     @Column(nullable = false)
     private String name;
 
+    @Column
+    private Boolean privateRoute = false;
+
     @Column(length = 2000)
     private String description;
 
