@@ -13,31 +13,43 @@ public class ApiExceptionHandler {
     public ProblemDetail badRequest(BadRequestException error) {
         return ProblemDetail.forStatusAndDetail(HttpStatus.BAD_REQUEST, error.getMessage());
     }
+
     @ExceptionHandler(RoutingException.class)
     public ProblemDetail routing(RoutingException error) {
         return ProblemDetail.forStatusAndDetail(HttpStatus.BAD_GATEWAY, error.getMessage());
     }
+
     @ExceptionHandler(ResourceNotFoundException.class)
     public ProblemDetail notFound(ResourceNotFoundException error) {
         return ProblemDetail.forStatusAndDetail(HttpStatus.NOT_FOUND, error.getMessage());
     }
+
     @ExceptionHandler(ResourceConflictException.class)
     public ProblemDetail conflict(ResourceConflictException error) {
         return ProblemDetail.forStatusAndDetail(HttpStatus.CONFLICT, error.getMessage());
     }
+
     @ExceptionHandler(org.springframework.dao.DataIntegrityViolationException.class)
     public ProblemDetail integrity() {
-        return ProblemDetail.forStatusAndDetail(HttpStatus.CONFLICT, "La operación entra en conflicto con los datos existentes");
+        return ProblemDetail.forStatusAndDetail(HttpStatus.CONFLICT,
+                "La operación entra en conflicto con los datos existentes");
     }
+
     @ExceptionHandler(AuthenticationException.class)
     public ProblemDetail unauthenticated() {
-        return ProblemDetail.forStatusAndDetail(HttpStatus.UNAUTHORIZED, "Credenciales incorrectas o autenticación requerida");
+        return ProblemDetail.forStatusAndDetail(HttpStatus.UNAUTHORIZED,
+                "Credenciales incorrectas o autenticación requerida");
     }
+
     @ExceptionHandler(AccessDeniedException.class)
     public ProblemDetail forbidden() {
         return ProblemDetail.forStatusAndDetail(HttpStatus.FORBIDDEN, "No tienes permiso para realizar esta operación");
     }
-    @ExceptionHandler({MethodArgumentNotValidException.class, jakarta.validation.ConstraintViolationException.class})
+
+    @ExceptionHandler({ MethodArgumentNotValidException.class,
+            jakarta.validation.ConstraintViolationException.class,
+            org.springframework.http.converter.HttpMessageNotReadableException.class,
+            IllegalArgumentException.class })
     public ProblemDetail invalidInput() {
         return ProblemDetail.forStatusAndDetail(HttpStatus.BAD_REQUEST, "Los datos enviados no son válidos");
     }
