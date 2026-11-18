@@ -1,13 +1,13 @@
 package gal.usc.etse.es.motorhome.controller;
 
-import gal.usc.etse.es.motorhome.model.dto.RouteRequest;
-import gal.usc.etse.es.motorhome.model.dto.RouteResponse;
+import gal.usc.etse.es.motorhome.model.dto.*;
 import gal.usc.etse.es.motorhome.service.RouteService;
 import jakarta.validation.Valid;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.web.PageableDefault;
 import org.springframework.http.HttpStatus;
+import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.servlet.support.ServletUriComponentsBuilder;
@@ -40,6 +40,21 @@ public class RouteController {
     public RouteResponse findById(@PathVariable Long id) {
         return service.findById(id);
     }
+
+    @GetMapping("/{id}/detail")
+    public RouteDetailResponse detail(@PathVariable Long id) { return service.detail(id); }
+
+    @PostMapping("/{id}/calculate")
+    public RouteResponse calculate(@PathVariable Long id) { return service.calculate(id); }
+
+    @GetMapping("/{id}/geometry")
+    public ResponseEntity<RouteGeometryResponse> geometry(@PathVariable Long id) {
+        return ResponseEntity.ok().contentType(MediaType.parseMediaType("application/geo+json")).body(service.geometry(id));
+    }
+
+    @GetMapping("/{id}/publications")
+    public Page<PublicationResponse> publications(@PathVariable Long id,
+            @PageableDefault(size = 20, sort = "id") Pageable pageable) { return service.publications(id, pageable); }
 
     @PutMapping("/{id}")
     public RouteResponse update(@PathVariable Long id, @Valid @RequestBody RouteRequest request) {

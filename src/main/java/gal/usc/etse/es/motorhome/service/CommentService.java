@@ -59,6 +59,11 @@ public class CommentService {
         return comments.findAll(pageable).map(CommentResponse::from);
     }
 
+    public Page<CommentResponse> listByPublication(Long publicationId, Pageable pageable) {
+        requirePublication(publicationId);
+        return comments.findByPublicationId(publicationId, pageable).map(CommentResponse::from);
+    }
+
     @Transactional
     public CommentResponse update(@NotNull Long id, @NotNull @Valid CommentRequest request) {
         Comment comment = requireComment(id);

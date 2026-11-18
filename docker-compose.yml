@@ -35,6 +35,7 @@ services:
       SPRING_DATASOURCE_PASSWORD: motorhome
       SPRING_JPA_HIBERNATE_DDL_AUTO: update
       SPRING_DATA_REDIS_HOST: redis
+      MOTORHOME_VALHALLA_BASE_URL: http://valhalla:8002
       KEYSTORE_LOCATION: file:/app/keys.p12
     volumes:
       - type: bind
@@ -48,6 +49,30 @@ services:
         condition: service_healthy
       redis:
         condition: service_healthy
+      valhalla:
+        condition: service_healthy
+
+  valhalla:
+    image: ghcr.io/gis-ops/docker-valhalla/valhalla:latest
+    ports:
+      - "8002:8002"
+    environment:
+      tile_urls: >-
+        https://download.geofabrik.de/europe/spain-latest.osm.pbf
+        https://download.geofabrik.de/europe/portugal-latest.osm.pbf
+      use_tiles_ignore_pbf: "True"
+      force_rebuild: "False"
+    volumes:
+      - valhalla-data:/custom_files
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "curl", "--fail", "--silent", "--max-time", "5", "http://localhost:8002/status"]
+      interval: 15s
+      timeout: 6s
+      # La primera descarga y construcción de los mapas puede tardar bastante.
+      start_period: 2h
+      retries: 20
 
 volumes:
   db-data:
+  valhalla-data:

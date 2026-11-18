@@ -48,7 +48,29 @@ public class Route {
     private LocalDateTime createdAt;
 
     @OneToMany(mappedBy = "route", cascade = CascadeType.ALL, orphanRemoval = true)
-    private List<Waypoint> waypoints = new ArrayList<>();
+    @jakarta.persistence.OrderBy("position ASC")
+    private List<RouteWaypoint> waypoints = new ArrayList<>();
+
+    // Perfil fijo de moto; preferencias Valhalla en el intervalo [0, 1].
+    @Column
+    private Double useHighways = 0.5;
+    @Column
+    private Double useTolls = 0.5;
+    @Column
+    private Double useTrails = 0.0;
+    @Column
+    private Double durationSeconds;
+    @Column(columnDefinition = "text")
+    private String geometry;
+    @Column
+    private LocalDateTime calculatedAt;
+
+    public void invalidateCalculation() {
+        distanceKm = null;
+        durationSeconds = null;
+        geometry = null;
+        calculatedAt = null;
+    }
 
     public Route() {
     }
