@@ -100,6 +100,7 @@ class ValhallaServiceTest {
         assertEquals("geojson", payload.path("shape_format").asText());
         assertEquals("through", payload.path("locations").path(1).path("type").asText());
         assertEquals("break", payload.path("locations").path(0).path("type").asText());
+        assertEquals(500, payload.path("locations").path(0).path("radius").asInt());
     }
 
     @Test
@@ -141,5 +142,17 @@ class ValhallaServiceTest {
         response(400, "{\"error\":\"No path found between locations\"}");
         var error = assertThrows(ResourceConflictException.class, () -> service.calculate(route, distinctPoints()));
         assertTrue(error.getMessage().contains("No path found"));
+    }
+
+    @Test
+    void rejectsNullCoordinatesBeforeCallingProvider() {
+        SavedPlace saved = new SavedPlace();
+        saved.setPlace(new Place(null, null));
+        saved.setType(PlaceType.PASS_THROUGH);
+        RouteWaypoint waypoint = new RouteWaypoint();
+        waypoint.setSavedPlace(saved);
+        assertThrows(ResourceConflictException.class,
+                () -> service.calculate(route, List.of(waypoint, waypoint)));
+        verifyNoInteractions(client);
     }
 }

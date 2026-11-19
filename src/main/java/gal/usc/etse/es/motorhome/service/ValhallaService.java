@@ -17,20 +17,30 @@ public class ValhallaService {
     private final ObjectMapper mapper;
     private final URI endpoint;
     private final Duration timeout;
+    private final int snapRadiusMeters;
 
     @org.springframework.beans.factory.annotation.Autowired
     public ValhallaService(ObjectMapper mapper,
             @Value("${motorhome.valhalla.base-url:http://localhost:8002}") String baseUrl,
-            @Value("${motorhome.valhalla.timeout-seconds:20}") long timeoutSeconds) {
+            @Value("${motorhome.valhalla.timeout-seconds:20}") long timeoutSeconds,
+            @Value("${motorhome.valhalla.snap-radius-meters:500}") int snapRadiusMeters) {
         this(mapper, HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(5)).build(),
-                URI.create(baseUrl.replaceAll("/+$", "") + "/route"), Duration.ofSeconds(timeoutSeconds));
+                URI.create(baseUrl.replaceAll("/+$", "") + "/route"), Duration.ofSeconds(timeoutSeconds),
+                snapRadiusMeters);
     }
 
     ValhallaService(ObjectMapper mapper, HttpClient client, URI endpoint, Duration timeout) {
+        this(mapper, client, endpoint, timeout, 500);
+    }
+
+    ValhallaService(ObjectMapper mapper, HttpClient client, URI endpoint, Duration timeout, int snapRadiusMeters) {
+        if (snapRadiusMeters < 1 || snapRadiusMeters > 5000)
+            throw new IllegalArgumentException("El radio de búsqueda debe estar entre 1 y 5000 metros");
         this.mapper = mapper;
         this.client = client;
         this.endpoint = endpoint;
         this.timeout = timeout;
+        this.snapRadiusMeters = snapRadiusMeters;
     }
 
     public record Calculation(double distanceKm, double durationSeconds, RouteGeometryResponse geometry) {
@@ -47,9 +57,11 @@ public class ValhallaService {
         for (int i = 0; i < waypoints.size(); i++) {
             RouteWaypoint waypoint = waypoints.get(i);
             Place place = waypoint.getSavedPlace().getPlace();
-            double lat = place.getLatitude();
-            double lon = place.getLongitude();
-            validateCoordinate(lat, lon);
+            Double latitude = place.getLatitude();
+            Double longitude = place.getLongitude();
+            validateCoordinate(latitude, longitude);
+            double lat = latitude;
+            double lon = longitude;
             if (previousLat != null && previousLon != null
                     && distanceMeters(previousLat, previousLon, lat, lon) < 1.0)
                 throw new ResourceConflictException("La ruta contiene puntos consecutivos repetidos");
@@ -60,7 +72,8 @@ public class ValhallaService {
                             ? "break"
                             : "through";
             // No se envían nombres ni descripciones personales al proveedor.
-            locations.add(Map.of("lat", lat, "lon", lon, "type", type));
+            locations.add(Map.of("lat", lat, "lon", lon, "type", type,
+                    "radius", snapRadiusMeters));
         }
         Map<String, Object> preferences = Map.of(
                 "use_highways", route.getUseHighways() == null ? 0.5 : route.getUseHighways(),
@@ -113,8 +126,10 @@ public class ValhallaService {
         }
     }
 
-    private void validateCoordinate(double lat, double lon) {
-        if (!Double.isFinite(lat) || !Double.isFinite(lon) || lon < -180 || lon > 180 || lat < -90 || lat > 90)
+    private void validateCoordinate(Double lat, Double lon) {
+        if (lat == null || lon == null
+                || !Double.isFinite(lat) || !Double.isFinite(lon)
+                || lon < -180 || lon > 180 || lat < -90 || lat > 90)
             throw new ResourceConflictException("Coordenadas no válidas");
     }
 

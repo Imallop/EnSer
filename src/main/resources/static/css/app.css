@@ -1,0 +1,727 @@
+:root {
+    --bg: #0b0d10;
+    --surface: #12151a;
+    --surface2: #171b21;
+    --line: #262b33;
+    --text: #f4f6f8;
+    --muted: #929ba7;
+    --accent: #ff6b35;
+    --accent2: #ff9f1c;
+    --danger: #ff5576;
+    --radius: 18px
+}
+
+* {
+    box-sizing: border-box
+}
+
+body {
+    margin: 0;
+    background: var(--bg);
+    color: var(--text);
+    font-family: Inter, ui-sans-serif, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif
+}
+
+button,
+input,
+textarea,
+select {
+    font: inherit
+}
+
+button,
+a {
+    cursor: pointer
+}
+
+.app-shell {
+    max-width: 1220px;
+    margin: auto;
+    display: grid;
+    grid-template-columns: 220px minmax(0, 620px) 300px;
+    gap: 24px
+}
+
+.sidebar {
+    height: 100vh;
+    position: sticky;
+    top: 0;
+    padding: 24px 8px 18px;
+    display: flex;
+    flex-direction: column;
+    border-right: 1px solid var(--line)
+}
+
+.brand {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    color: var(--text);
+    text-decoration: none;
+    font-size: 20px;
+    font-weight: 850;
+    padding: 8px
+}
+
+.brand-mark,
+.dialog-icon {
+    display: grid;
+    place-items: center;
+    width: 38px;
+    height: 38px;
+    border-radius: 12px;
+    background: linear-gradient(135deg, var(--accent), var(--accent2));
+    color: white;
+    font-weight: 900
+}
+
+.main-nav {
+    display: grid;
+    gap: 6px;
+    margin: 30px 0
+}
+
+.main-nav a {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    color: var(--muted);
+    text-decoration: none;
+    padding: 12px 14px;
+    border-radius: 14px
+}
+
+.main-nav a span {
+    font-size: 22px;
+    width: 24px;
+    text-align: center
+}
+
+.main-nav a:hover,
+.main-nav a.active {
+    color: var(--text);
+    background: var(--surface)
+}
+
+.main-nav a.active {
+    box-shadow: inset 3px 0 var(--accent)
+}
+
+.primary {
+    border: 0;
+    border-radius: 999px;
+    background: linear-gradient(135deg, var(--accent), #ff8a36);
+    color: white;
+    font-weight: 800;
+    padding: 11px 18px
+}
+
+.wide {
+    width: 100%
+}
+
+.user-chip {
+    margin-top: auto;
+    width: 100%;
+    border: 0;
+    border-radius: 14px;
+    background: transparent;
+    color: var(--text);
+    display: grid;
+    grid-template-columns: 44px 1fr auto;
+    gap: 10px;
+    align-items: center;
+    text-align: left;
+    padding: 10px
+}
+
+.user-chip:hover {
+    background: var(--surface)
+}
+
+.user-chip small {
+    display: block;
+    color: var(--muted);
+    margin-top: 3px
+}
+
+.avatar {
+    display: grid;
+    place-items: center;
+    width: 44px;
+    height: 44px;
+    border-radius: 50%;
+    background: linear-gradient(135deg, #39424f, #242931);
+    font-weight: 850
+}
+
+.feed {
+    min-height: 100vh;
+    border-left: 1px solid var(--line);
+    border-right: 1px solid var(--line);
+    padding-bottom: 80px
+}
+
+.feed-header {
+    height: 68px;
+    position: sticky;
+    top: 0;
+    z-index: 10;
+    background: rgba(11, 13, 16, .88);
+    backdrop-filter: blur(16px);
+    border-bottom: 1px solid var(--line);
+    padding: 0 18px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between
+}
+
+.feed-header h1 {
+    font-size: 20px;
+    margin: 0
+}
+
+.feed-header button {
+    background: var(--surface);
+    border: 1px solid var(--line);
+    color: var(--text);
+    border-radius: 999px;
+    padding: 8px 12px
+}
+
+.right-panel {
+    padding: 20px 0
+}
+
+.search-box {
+    height: 44px;
+    border: 1px solid var(--line);
+    background: var(--surface);
+    border-radius: 999px;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 0 14px
+}
+
+.search-box input {
+    border: 0;
+    outline: 0;
+    background: transparent;
+    color: var(--text);
+    width: 100%
+}
+
+.panel-card {
+    background: var(--surface);
+    border: 1px solid var(--line);
+    border-radius: 16px;
+    padding: 16px;
+    margin-top: 16px
+}
+
+.panel-card h3 {
+    margin: 0 0 12px
+}
+
+.compact-list {
+    display: grid;
+    gap: 8px
+}
+
+.compact-item {
+    display: grid;
+    grid-template-columns: 42px 1fr;
+    gap: 10px;
+    color: var(--text);
+    text-decoration: none;
+    padding: 8px;
+    border-radius: 12px
+}
+
+.compact-item:hover {
+    background: var(--surface2)
+}
+
+.compact-item .avatar {
+    width: 42px;
+    height: 42px
+}
+
+.compact-item small {
+    color: var(--muted);
+    display: block;
+    margin-top: 3px
+}
+
+.composer {
+    margin: 14px;
+    border: 1px solid var(--line);
+    background: var(--surface);
+    border-radius: 16px;
+    padding: 14px
+}
+
+.composer textarea {
+    width: 100%;
+    resize: none;
+    border: 0;
+    outline: 0;
+    background: transparent;
+    color: var(--text);
+    min-height: 65px
+}
+
+.composer-actions {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    border-top: 1px solid var(--line);
+    padding-top: 10px
+}
+
+.feed-card {
+    border-bottom: 1px solid var(--line);
+    padding: 16px 18px
+}
+
+.post-head {
+    display: flex;
+    gap: 11px
+}
+
+.post-head .avatar {
+    width: 42px;
+    height: 42px
+}
+
+.post-meta {
+    flex: 1
+}
+
+.post-meta b {
+    margin-right: 6px
+}
+
+.post-meta span {
+    color: var(--muted)
+}
+
+.post-content {
+    margin: 10px 0 10px 53px
+}
+
+.post-content h2 {
+    font-size: 17px;
+    margin: 0 0 5px
+}
+
+.post-content p {
+    color: #cbd1d8;
+    margin: 5px 0 10px
+}
+
+.route-preview {
+    height: 170px;
+    border-radius: 14px;
+    border: 1px solid var(--line);
+    overflow: hidden
+}
+
+.post-actions {
+    margin: 12px 0 0 53px;
+    display: flex;
+    gap: 24px
+}
+
+.post-actions button {
+    border: 0;
+    background: transparent;
+    color: var(--muted);
+    padding: 5px
+}
+
+.post-actions button:hover {
+    color: var(--accent)
+}
+
+.empty-state {
+    text-align: center;
+    padding: 70px 30px;
+    color: var(--muted)
+}
+
+.empty-state .empty-icon {
+    font-size: 44px
+}
+
+.profile-hero {
+    padding: 22px 18px;
+    border-bottom: 1px solid var(--line)
+}
+
+.profile-cover {
+    height: 150px;
+    border-radius: 16px;
+    background: linear-gradient(135deg, #242a34, #11151b);
+    overflow: hidden;
+    position: relative
+}
+
+.profile-cover:after {
+    content: "";
+    position: absolute;
+    inset: auto -20% -70% 30%;
+    height: 180px;
+    border-radius: 50%;
+    background: radial-gradient(circle, var(--accent) 0 8%, transparent 9%), radial-gradient(circle, #4a5969 0 42%, transparent 43%)
+}
+
+.profile-info {
+    display: flex;
+    align-items: flex-end;
+    gap: 14px;
+    margin: -38px 14px 0;
+    position: relative
+}
+
+.profile-info .avatar {
+    width: 82px;
+    height: 82px;
+    border: 5px solid var(--bg);
+    font-size: 28px
+}
+
+.profile-name {
+    padding-top: 45px
+}
+
+.profile-name h2 {
+    margin: 0
+}
+
+.profile-name p {
+    color: var(--muted);
+    margin: 5px 0
+}
+
+.profile-actions {
+    margin-left: auto;
+    padding-bottom: 8px
+}
+
+.profile-tabs {
+    display: flex;
+    border-bottom: 1px solid var(--line)
+}
+
+.profile-tabs button {
+    flex: 1;
+    border: 0;
+    background: transparent;
+    color: var(--muted);
+    padding: 14px
+}
+
+.profile-tabs button.active {
+    color: var(--text);
+    border-bottom: 2px solid var(--accent)
+}
+
+.route-form,
+.panel-form {
+    margin: 16px;
+    padding: 16px;
+    border: 1px solid var(--line);
+    background: var(--surface);
+    border-radius: 16px
+}
+
+.route-form-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 12px
+}
+
+.route-form label,
+.panel-form label,
+.login label {
+    display: grid;
+    gap: 7px;
+    color: var(--muted);
+    font-size: 13px
+}
+
+.route-form input,
+.route-form textarea,
+.route-form select,
+.panel-form input,
+.panel-form textarea,
+.panel-form select,
+dialog input {
+    width: 100%;
+    border: 1px solid var(--line);
+    background: var(--surface2);
+    color: var(--text);
+    border-radius: 10px;
+    padding: 11px;
+    outline: none
+}
+
+.route-form input:focus,
+.route-form textarea:focus,
+.panel-form input:focus,
+dialog input:focus {
+    border-color: var(--accent)
+}
+
+.route-form textarea {
+    min-height: 90px
+}
+
+.span-two {
+    grid-column: 1/-1
+}
+
+.map-editor {
+    height: 330px;
+    border-radius: 14px;
+    border: 1px solid var(--line);
+    margin: 12px 0
+}
+
+.waypoint-list {
+    display: grid;
+    gap: 8px
+}
+
+.waypoint-row {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    border: 1px solid var(--line);
+    border-radius: 12px;
+    padding: 9px
+}
+
+.waypoint-row span:first-child {
+    width: 28px;
+    height: 28px;
+    border-radius: 50%;
+    display: grid;
+    place-items: center;
+    background: var(--surface2);
+    font-size: 12px
+}
+
+.waypoint-row div {
+    flex: 1
+}
+
+.waypoint-row small {
+    display: block;
+    color: var(--muted)
+}
+
+.danger {
+    background: transparent;
+    border: 1px solid var(--danger);
+    color: var(--danger);
+    border-radius: 999px;
+    padding: 8px 12px
+}
+
+.secondary {
+    background: transparent;
+    border: 1px solid var(--line);
+    color: var(--text);
+    border-radius: 999px;
+    padding: 9px 12px
+}
+
+.dialog-icon {
+    margin: 0 auto 10px
+}
+
+dialog {
+    width: min(420px, calc(100% - 28px));
+    border: 1px solid var(--line);
+    border-radius: 20px;
+    background: var(--surface);
+    color: var(--text);
+    padding: 0
+}
+
+dialog::backdrop {
+    background: rgba(0, 0, 0, .72);
+    backdrop-filter: blur(5px)
+}
+
+dialog form {
+    padding: 28px;
+    position: relative
+}
+
+dialog h2 {
+    text-align: center;
+    margin: 8px 0
+}
+
+dialog form>p {
+    text-align: center;
+    color: var(--muted)
+}
+
+dialog label {
+    margin: 14px 0
+}
+
+.dialog-close {
+    position: absolute;
+    right: 14px;
+    top: 12px;
+    border: 0;
+    background: transparent;
+    color: var(--muted);
+    font-size: 24px
+}
+
+.form-error {
+    color: var(--danger) !important;
+    text-align: left !important
+}
+
+.toast-region {
+    position: fixed;
+    right: 18px;
+    bottom: 18px;
+    display: grid;
+    gap: 8px;
+    z-index: 1000
+}
+
+.toast {
+    background: #20252d;
+    border: 1px solid var(--line);
+    border-radius: 12px;
+    padding: 12px 16px;
+    box-shadow: 0 12px 40px #0008
+}
+
+.mobile-nav {
+    display: none
+}
+
+.leaflet-container {
+    background: #171b21
+}
+
+.leaflet-control-zoom a,
+.leaflet-control-attribution {
+    background: #171b21 !important;
+    color: #ccd2da !important;
+    border-color: #30363e !important
+}
+
+@media(max-width:1000px) {
+    .app-shell {
+        grid-template-columns: 82px minmax(0, 620px);
+        justify-content: center
+    }
+
+    .sidebar {
+        align-items: center
+    }
+
+    .brand>span:last-child,
+    .main-nav b,
+    .sidebar .wide,
+    .user-chip>span:not(.avatar) {
+        display: none
+    }
+
+    .main-nav a {
+        justify-content: center
+    }
+
+    .user-chip {
+        grid-template-columns: 44px
+    }
+
+    .right-panel {
+        display: none
+    }
+}
+
+@media(max-width:700px) {
+    .app-shell {
+        display: block
+    }
+
+    .sidebar {
+        display: none
+    }
+
+    .feed {
+        border: 0
+    }
+
+    .feed-header {
+        height: 58px
+    }
+
+    .mobile-nav {
+        display: grid;
+        grid-template-columns: repeat(4, 1fr);
+        position: fixed;
+        z-index: 20;
+        bottom: 0;
+        left: 0;
+        right: 0;
+        height: 64px;
+        background: rgba(11, 13, 16, .96);
+        backdrop-filter: blur(14px);
+        border-top: 1px solid var(--line)
+    }
+
+    .mobile-nav a {
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        text-decoration: none;
+        color: var(--muted);
+        font-size: 19px
+    }
+
+    .mobile-nav a span {
+        font-size: 10px
+    }
+
+    .mobile-nav .mobile-create {
+        width: 48px;
+        height: 48px;
+        border-radius: 50%;
+        margin: auto;
+        background: var(--accent);
+        color: white;
+        font-size: 28px
+    }
+
+    .route-form-grid {
+        grid-template-columns: 1fr
+    }
+
+    .span-two {
+        grid-column: auto
+    }
+
+    .post-content,
+    .post-actions {
+        margin-left: 0
+    }
+
+    .profile-cover {
+        height: 110px
+    }
+}
