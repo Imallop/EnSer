@@ -1,14 +1,9 @@
 package gal.usc.etse.es.motorhome.exception;
 
-public class InvalidRefreshTokenException extends Exception {
-    private final String token;
+import org.springframework.security.core.AuthenticationException;
 
-    public InvalidRefreshTokenException(String token) {
-        super("Invalid refresh token ");
-        this.token = token;
-    }
-
-    public String getToken() {
-        return token;
+public class InvalidRefreshTokenException extends AuthenticationException {
+    public InvalidRefreshTokenException() {
+        super("Refresh token inválido o caducado");
     }
 }

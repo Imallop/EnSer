@@ -1,6 +1,8 @@
 const API = "";
 const tokenKey = "rutalibre_token";
 const userKey = "rutalibre_user";
+const refreshKey = "rutalibre_refresh";
+let refreshInFlight = null;
 let session = JSON.parse(localStorage.getItem(userKey) || "null");
 let routeDraft = { routeId: null, waypoints: [] };
 let currentRouteId = null;
@@ -8,15 +10,59 @@ let currentRouteId = null;
 const main = document.querySelector("#mainContent");
 const loginDialog = document.querySelector("#loginDialog");
 
-async function api(path, options = {}) {
+function storeSession(result) {
+  localStorage.setItem(tokenKey, result.token);
+  localStorage.setItem(refreshKey, result.refreshToken);
+  session = { id: result.id, name: result.name };
+  localStorage.setItem(userKey, JSON.stringify(session));
+}
+
+async function renewSession(failedToken) {
+  if (!refreshInFlight) {
+    const renew = async () => {
+      if (localStorage.getItem(tokenKey) !== failedToken) return Boolean(localStorage.getItem(tokenKey));
+      const refreshToken = localStorage.getItem(refreshKey);
+      if (!refreshToken) return false;
+      const response = await fetch(API + "/auth/refresh", {
+        method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ refreshToken })
+      });
+      if (response.status === 401) return false;
+      if (!response.ok) throw new Error("No se pudo renovar la sesión. Inténtalo de nuevo");
+      const result = await response.json();
+      // No restaurar la sesión si se cerró mientras esperábamos la respuesta.
+      if (localStorage.getItem(refreshKey) !== refreshToken) {
+        await fetch(API + "/auth/logout", {
+          method: "POST", headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ refreshToken: result.refreshToken })
+        });
+        return false;
+      }
+      storeSession(result);
+      return true;
+    };
+    // Coordinar también pestañas distintas cuando el navegador ofrece Web Locks.
+    const pending = navigator.locks ? navigator.locks.request("rutalibre-refresh", renew) : renew();
+    refreshInFlight = pending.finally(() => { refreshInFlight = null; });
+  }
+  return refreshInFlight;
+}
+
+async function api(path, options = {}, retried = false) {
   const headers = { ...(options.headers || {}) };
   if (options.body && !(options.body instanceof FormData)) headers["Content-Type"] = "application/json";
   const token = localStorage.getItem(tokenKey);
   if (token) headers.Authorization = `Bearer ${token}`;
   const response = await fetch(API + path, { ...options, headers });
   if (response.status === 401) {
-    logout(false);
-    throw new Error("Inicia sesión para continuar");
+    if (!retried && !path.startsWith("/auth/")) {
+      // Otra petición puede haber renovado mientras esta esperaba su respuesta.
+      if (localStorage.getItem(tokenKey) !== token || await renewSession(token)) {
+        return api(path, options, true);
+      }
+    }
+    if (!path.startsWith("/auth/")) logout(false);
+    throw new Error(path === "/auth/login" ? "Correo o contraseña incorrectos" : "Inicia sesión para continuar");
   }
   if (!response.ok) {
     let message = `Error ${response.status}`;
@@ -51,7 +97,15 @@ function requireAuth() {
 }
 
 function logout(show = true) {
-  localStorage.removeItem(tokenKey); localStorage.removeItem(userKey); session = null;
+  const refreshToken = localStorage.getItem(refreshKey);
+  localStorage.removeItem(tokenKey); localStorage.removeItem(userKey);
+  localStorage.removeItem(refreshKey); session = null;
+  if (refreshToken) {
+    fetch(API + "/auth/logout", {
+      method: "POST", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ refreshToken })
+    }).catch(() => { if (show) toast("Sesión cerrada en este navegador; no se pudo revocar en el servidor"); });
+  }
   updateUser();
   if (show) toast("Sesión cerrada");
   location.hash = "#inicio";
@@ -275,9 +329,7 @@ document.querySelector("#loginForm").addEventListener("submit", async event => {
       method: "POST",
       body: JSON.stringify({ email: form.get("email"), password: form.get("password") })
     });
-    localStorage.setItem(tokenKey, result.token);
-    localStorage.setItem(userKey, JSON.stringify(result));
-    session = result;
+    storeSession(result);
     if (loginDialog.open) loginDialog.close();
     if (loginForm) loginForm.reset();
     updateUser();

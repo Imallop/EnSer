@@ -28,6 +28,14 @@ public class JWTFilter extends OncePerRequestFilter {
     }
 
     @Override
+    protected boolean shouldNotFilter(@NonNull HttpServletRequest request) {
+        // Estos endpoints verifican sus propias credenciales, incluso con un JWT caducado.
+        return "POST".equals(request.getMethod()) && java.util.Set.of(
+                "/auth/login", "/auth/refresh", "/auth/logout").contains(
+                        request.getRequestURI().substring(request.getContextPath().length()));
+    }
+
+    @Override
     protected void doFilterInternal(
             @NonNull HttpServletRequest request,
             @NonNull HttpServletResponse response,

@@ -28,6 +28,7 @@ class AuthenticationServiceTest {
         KeyPair keys = Jwts.SIG.RS256.keyPair().build();
         var service = new AuthenticationService(manager, keys, users, mock(RefreshTokenRepository.class));
         ReflectionTestUtils.setField(service, "tokenTTL", Duration.ofMinutes(15));
+        ReflectionTestUtils.setField(service, "refreshTTL", Duration.ofDays(14));
         when(manager.authenticate(any())).thenReturn(
                 UsernamePasswordAuthenticationToken.authenticated("ana", null, List.of()));
         when(users.findByUsername("ana")).thenReturn(Optional.of(

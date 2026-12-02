@@ -3,6 +3,7 @@ package gal.usc.etse.es.motorhome.service;
 import gal.usc.etse.es.motorhome.exception.InvalidRefreshTokenException;
 import gal.usc.etse.es.motorhome.model.entity.RefreshToken;
 import gal.usc.etse.es.motorhome.model.dto.User;
+import gal.usc.etse.es.motorhome.model.dto.TokenResponse;
 import io.jsonwebtoken.Claims;
 import io.jsonwebtoken.JwtException;
 import io.jsonwebtoken.Jwts;
@@ -31,7 +32,7 @@ public class AuthenticationService {
     @Value("${auth.jwt.ttl:PT15M}")
     private Duration tokenTTL;
 
-    @Value("${auth.refresh.ttl:PT72H}")
+    @Value("${auth.refresh.ttl:P14D}")
     private Duration refreshTTL;
 
     @Autowired
@@ -46,12 +47,15 @@ public class AuthenticationService {
         this.refreshTokenRepository = refreshTokenRepository;
     }
 
-    public User login(gal.usc.etse.es.motorhome.model.dto.LoginRequest request) {
+    public TokenResponse login(gal.usc.etse.es.motorhome.model.dto.LoginRequest request) {
         Authentication auth = authenticationManager.authenticate(
                 UsernamePasswordAuthenticationToken.unauthenticated(request.email(), request.password()));
         var user = userRepository.findByUsername(auth.getName())
                 .orElseThrow(() -> new UsernameNotFoundException(auth.getName()));
-        return issueToken(user);
+        User access = issueToken(user);
+        RefreshToken refresh = newRefreshToken(user.getUsername());
+        refreshTokenRepository.save(refresh);
+        return response(access, refresh);
     }
 
     private User issueToken(gal.usc.etse.es.motorhome.model.entity.User user) {
@@ -66,30 +70,30 @@ public class AuthenticationService {
         return new User(user.getUsername(), token, user.getName());
     }
 
-    public User login(String refreshToken) throws InvalidRefreshTokenException {
-        Optional<RefreshToken> token = refreshTokenRepository.findById(refreshToken);
-
-        if (token.isPresent()) {
-            var user = userRepository.findByUsername(token.get().getUser())
-                    .orElseThrow(() -> new UsernameNotFoundException(token.get().getUser()));
-
-            return issueToken(user);
+    public TokenResponse refresh(String refreshToken) {
+        RefreshToken previous = refreshTokenRepository.findById(refreshToken)
+                .orElseThrow(InvalidRefreshTokenException::new);
+        var user = userRepository.findByUsername(previous.getUser())
+                .orElseThrow(InvalidRefreshTokenException::new);
+        User access = issueToken(user);
+        RefreshToken replacement = newRefreshToken(user.getUsername());
+        if (!refreshTokenRepository.rotate(previous, replacement)) {
+            throw new InvalidRefreshTokenException();
         }
-
-        throw new InvalidRefreshTokenException(refreshToken);
+        return response(access, replacement);
     }
 
-    public String regenerateRefreshToken(gal.usc.etse.es.motorhome.model.entity.User user) {
-        UUID uuid = UUID.randomUUID();
-        RefreshToken refreshToken = new RefreshToken(uuid.toString(), user.getUsername(), refreshTTL.toSeconds());
-        refreshTokenRepository.deleteAllByUser(user.getUsername());
-        refreshTokenRepository.save(refreshToken);
-
-        return refreshToken.getToken();
+    public void logout(String refreshToken) {
+        refreshTokenRepository.findById(refreshToken).ifPresent(refreshTokenRepository::delete);
     }
 
-    public void invalidateTokens(String username) {
-        refreshTokenRepository.deleteAllByUser(username);
+    private RefreshToken newRefreshToken(String username) {
+        return new RefreshToken(UUID.randomUUID().toString(), username, refreshTTL.toSeconds());
+    }
+
+    private TokenResponse response(User access, RefreshToken refresh) {
+        return new TokenResponse(access.id(), access.token(), access.name(), refresh.getToken(),
+                tokenTTL.toSeconds(), refreshTTL.toSeconds());
     }
 
     public User parseJWT(String token) throws JwtException {
