@@ -56,18 +56,23 @@ public class PlaceService {
         SavedPlace saved = requireVisible(id);
         if (saved.getType() == PlaceType.PUBLIC_POI) throw new AccessDeniedException("Los puntos de interés públicos son inmutables");
         ResourceAccess.requireOwner(saved.getOwner().getUsername());
-        if (request.type() != saved.getType()) throw new ResourceConflictException("No se puede cambiar el tipo de un lugar existente");
         Place place = resolveLocation(request.latitude(), request.longitude());
-        if (!place.getId().equals(saved.getPlace().getId())) {
+        boolean locationChanged = !place.getId().equals(saved.getPlace().getId());
+        boolean typeChanged = request.type() != saved.getType();
+        if (locationChanged || typeChanged) {
+            Optional<SavedPlace> existing = request.type() == PlaceType.PUBLIC_POI
+                    ? savedPlaces.findFirstByPlaceIdAndType(place.getId(), request.type())
+                    : savedPlaces.findFirstByPlaceIdAndOwnerUsernameAndType(place.getId(), ResourceAccess.username(), request.type());
+            existing.filter(other -> !other.getId().equals(id)).ifPresent(other -> {
+                throw new ResourceConflictException("Ya existe un lugar de ese tipo en esta ubicación");
+            });
+            // El tipo cambia también cómo Valhalla interpreta una parada o un punto de paso.
             // Mismo orden de bloqueo que al añadir puntos: lugares y después rutas.
             waypoints.findBySavedPlaceId(id).stream().map(w -> w.getRoute().getId()).distinct().sorted()
                     .forEach(routeId -> routes.findForUpdate(routeId).ifPresent(Route::invalidateCalculation));
         }
-        if (!place.getId().equals(saved.getPlace().getId())) savedPlaces.findFirstByPlaceIdAndOwnerUsernameAndType(place.getId(), ResourceAccess.username(), request.type())
-                .filter(other -> !other.getId().equals(id)).ifPresent(other -> {
-                    throw new ResourceConflictException("Ya tienes un lugar de ese tipo en esta ubicación");
-                });
-        saved.setPlace(place); saved.setName(request.name()); saved.setDescription(request.description());
+        saved.setPlace(place); saved.setType(request.type());
+        saved.setName(request.name()); saved.setDescription(request.description());
         return PlaceResponse.from(saved);
     }
 

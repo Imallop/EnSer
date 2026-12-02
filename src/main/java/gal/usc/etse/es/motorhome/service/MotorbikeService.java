@@ -33,8 +33,11 @@ public class MotorbikeService {
     @Transactional
     public MotorbikeResponse create(@NotNull @Valid MotorbikeRequest request) {
         User owner = requireOwner(ResourceAccess.username());
-        return MotorbikeResponse.from(motorbikes.save(
-                new Motorbike(owner, request.brand(), request.model(), request.year())));
+        PhotoValidation.validate(request.photo());
+        Motorbike motorbike = new Motorbike(owner, request.brand(), request.model(), request.year());
+        motorbike.setPhoto(request.photo());
+        applySpecifications(motorbike, request);
+        return MotorbikeResponse.from(motorbikes.save(motorbike));
     }
 
     public MotorbikeResponse findById(@NotNull Long id) {
@@ -49,6 +52,9 @@ public class MotorbikeService {
     public MotorbikeResponse update(@NotNull Long id, @NotNull @Valid MotorbikeRequest request) {
         Motorbike motorbike = requireMotorbike(id);
         ResourceAccess.requireOwner(motorbike.getOwner().getUsername());
+        PhotoValidation.validate(request.photo());
+        motorbike.setPhoto(request.photo());
+        applySpecifications(motorbike, request);
         motorbike.setBrand(request.brand());
         motorbike.setModel(request.model());
         motorbike.setYear(request.year());
@@ -60,6 +66,14 @@ public class MotorbikeService {
         Motorbike motorbike = requireMotorbike(id);
         ResourceAccess.requireOwner(motorbike.getOwner().getUsername());
         motorbikes.delete(motorbike);
+    }
+
+    private void applySpecifications(Motorbike motorbike, MotorbikeRequest request) {
+        motorbike.setDisplacementCc(request.displacementCc());
+        motorbike.setPowerCv(request.powerCv());
+        motorbike.setWeightKg(request.weightKg());
+        motorbike.setCategory(request.category());
+        motorbike.setDescription(request.description());
     }
 
     private User requireOwner(String username) {

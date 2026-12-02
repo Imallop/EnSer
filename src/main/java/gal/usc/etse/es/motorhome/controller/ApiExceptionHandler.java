@@ -9,6 +9,12 @@ import org.springframework.security.core.AuthenticationException;
 
 @RestControllerAdvice
 public class ApiExceptionHandler {
+    @ExceptionHandler(org.springframework.web.server.ResponseStatusException.class)
+    public ProblemDetail responseStatus(org.springframework.web.server.ResponseStatusException error) {
+        return ProblemDetail.forStatusAndDetail(error.getStatusCode(), error.getReason() == null
+                ? "No se pudo completar la petición" : error.getReason());
+    }
+
     @ExceptionHandler(BadRequestException.class)
     public ProblemDetail badRequest(BadRequestException error) {
         return ProblemDetail.forStatusAndDetail(HttpStatus.BAD_REQUEST, error.getMessage());

@@ -39,6 +39,7 @@ public class PublicationService {
 
     @Transactional
     public PublicationResponse create(@NotNull @Valid PublicationRequest request) {
+        PhotoValidation.validate(request.photo());
         User author = requireAuthor(ResourceAccess.username());
         Route route = request.routeId() != null ? requireRoute(request.routeId()) : null;
 
@@ -65,6 +66,7 @@ public class PublicationService {
     public PublicationResponse update(@NotNull Long id, @NotNull @Valid PublicationRequest request) {
         Publication publication = requirePublication(id);
         ResourceAccess.requireOwner(publication.getAuthor().getUsername());
+        PhotoValidation.validate(request.photo());
         publication.setRoute(request.routeId() != null ? requireRoute(request.routeId()) : null);
         publication.setTitle(request.title());
         publication.setContent(request.content());

@@ -59,6 +59,15 @@ public class RefreshTokenRepository {
                 previous.getUser(), previous.getToken(), replacement.getToken(), Long.toString(replacement.getTtl())));
     }
 
+    public void invalidateUser(String username) {
+        redis.execute(new DefaultRedisScript<Long>("""
+                local token = redis.call('GET', KEYS[1])
+                if token then redis.call('DEL', ARGV[1] .. token) end
+                redis.call('DEL', KEYS[1])
+                return 1
+                """, Long.class), List.of(USER_PREFIX + username), TOKEN_PREFIX);
+    }
+
     public void delete(RefreshToken token) {
         redis.execute(DELETE, List.of(TOKEN_PREFIX + token.getToken(), USER_PREFIX + token.getUser()),
                 token.getUser(), token.getToken());

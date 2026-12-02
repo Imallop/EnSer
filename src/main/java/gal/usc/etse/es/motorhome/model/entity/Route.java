@@ -65,6 +65,17 @@ public class Route {
     @Column
     private LocalDateTime calculatedAt;
 
+    @Column
+    private Double useCurvature = 0.5;
+    @Column
+    private Double useLivingStreets = 0.1;
+    @Column
+    private Double useTracks = 0.0;
+    @Column
+    private Double useFerry = 0.0;
+    @Column
+    private Integer topSpeed = 90;
+
     public void invalidateCalculation() {
         distanceKm = null;
         durationSeconds = null;

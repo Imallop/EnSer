@@ -115,4 +115,53 @@ class RoutePlanningTest {
         when(valhalla.calculate(eq(route), anyList())).thenThrow(new RoutingException("No disponible"));
         assertThrows(RoutingException.class, () -> service.calculate(1L)); assertEquals("old", route.getGeometry());
     }
+    @Test void replacingPointsValidatesEverythingBeforeDeletingExistingRoute() {
+        assertThrows(ResourceNotFoundException.class, () -> waypoints.replace(1L, new WaypointListRequest(List.of(20L, 999L))));
+        verify(points, never()).deleteAll(any());
+        assertEquals("old", route.getGeometry());
+    }
+    @Test void replacingPointsKeepsOrderAndAllowsReturnToOrigin() {
+        var response = waypoints.replace(1L, new WaypointListRequest(List.of(20L,20L,20L)));
+        assertEquals(3,response.size()); assertEquals(0,response.get(0).position());assertEquals(2,response.get(2).position());
+        assertNull(route.getGeometry()); verify(points).deleteAll(any()); verify(points).saveAllAndFlush(any());
+    }
+    @Test void replacingPointsRequiresOwnership() {
+        SecurityContextHolder.getContext().setAuthentication(UsernamePasswordAuthenticationToken.authenticated("bruno",null,List.of()));
+        assertThrows(org.springframework.security.access.AccessDeniedException.class,
+            () -> waypoints.replace(1L,new WaypointListRequest(List.of(20L))));
+        verify(points,never()).deleteAll(any());
+    }
+    @Test void newPreferencesAreStoredReturnedAndInvalidateOldCalculation() {
+        var result=service.update(1L,new RouteRequest("Ruta",null,false,.5,.5,0.0,1.0,0.0,0.0,0.0,90));
+        assertEquals(1.0,result.useCurvature());assertEquals(90,result.topSpeed());assertEquals(0.0,result.useLivingStreets());
+        assertFalse(result.calculated());assertNull(route.getGeometry());
+    }
+    @Test void ownerCanConvertPrivatePoiToPassThroughAndInvalidateRoute() {
+        when(locations.findNearby(42.0,-8.0)).thenReturn(Optional.of(place.getPlace()));
+        when(points.findBySavedPlaceId(20L)).thenReturn(List.of(first,second));
+        var response=places.update(20L,new PlaceRequest(42.0,-8.0,PlaceType.PASS_THROUGH,"Mi paso",null));
+        assertEquals(PlaceType.PASS_THROUGH,response.type());assertEquals(20L,response.id());
+        assertNull(route.getGeometry());verify(routes,times(1)).findForUpdate(1L);
+    }
+    @Test void ownerCanPublishPrivatePoiButCannotMakeItPrivateAgain() {
+        when(locations.findNearby(42.0,-8.0)).thenReturn(Optional.of(place.getPlace()));
+        var response=places.update(20L,new PlaceRequest(42.0,-8.0,PlaceType.PUBLIC_POI,"Mirador",null));
+        assertEquals(PlaceType.PUBLIC_POI,response.type());
+        assertThrows(org.springframework.security.access.AccessDeniedException.class,
+            ()->places.update(20L,new PlaceRequest(42.0,-8.0,PlaceType.PRIVATE_POI,"Privado",null)));
+    }
+    @Test void cannotConvertIntoDuplicatePublicPoi() {
+        when(locations.findNearby(42.0,-8.0)).thenReturn(Optional.of(place.getPlace()));
+        SavedPlace existing=new SavedPlace();existing.setId(99L);
+        when(saved.findFirstByPlaceIdAndType(10L,PlaceType.PUBLIC_POI)).thenReturn(Optional.of(existing));
+        assertThrows(ResourceConflictException.class,
+            ()->places.update(20L,new PlaceRequest(42.0,-8.0,PlaceType.PUBLIC_POI,"Mirador",null)));
+        assertEquals(PlaceType.PRIVATE_POI,place.getType());assertEquals("old",route.getGeometry());
+    }
+    @Test void savingUnchangedPointsPreservesIdsAndExistingCalculation() {
+        var response=waypoints.replace(1L,new WaypointListRequest(List.of(20L,20L)));
+        assertEquals(30L,response.get(0).id());assertEquals(31L,response.get(1).id());
+        assertEquals("old",route.getGeometry());assertNotNull(route.getCalculatedAt());
+        verify(points,never()).deleteAll(any());verify(points,never()).saveAllAndFlush(any());
+    }
 }

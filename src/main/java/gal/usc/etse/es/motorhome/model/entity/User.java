@@ -34,6 +34,9 @@ public class User {
     private String email;
 
 
+    @Column(length = 500)
+    private String description;
+
     public User() {
     }
 

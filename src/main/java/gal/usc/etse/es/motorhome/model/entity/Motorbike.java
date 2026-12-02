@@ -35,6 +35,25 @@ public class Motorbike {
     @Column(nullable = false)
     private Integer year;
 
+    @jakarta.persistence.Lob
+    @Column
+    private byte[] photo;
+
+    @Column
+    private Integer displacementCc;
+
+    @Column
+    private Double powerCv;
+
+    @Column
+    private Double weightKg;
+
+    @Column(length = 80)
+    private String category;
+
+    @Column(length = 2000)
+    private String description;
+
     public Motorbike() {
     }
 

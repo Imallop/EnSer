@@ -72,6 +72,10 @@ public class RouteService {
         return routes.findVisible(ResourceAccess.username(), pageable).map(RouteResponse::from);
     }
 
+    public Page<RouteResponse> search(String query, Pageable pageable) {
+        return routes.searchVisible(ResourceAccess.username(), query.strip(), pageable).map(RouteResponse::from);
+    }
+
     @Transactional
     public RouteResponse update(@NotNull Long id, @NotNull @Valid RouteRequest request) {
         Route route = requireRouteForUpdate(id);
@@ -132,9 +136,26 @@ public class RouteService {
         double highways = request.useHighways() == null ? 0.5 : request.useHighways();
         double tolls = request.useTolls() == null ? 0.5 : request.useTolls();
         double trails = request.useTrails() == null ? 0.0 : request.useTrails();
+        double curvature = request.useCurvature() == null ? 0.5 : request.useCurvature();
+        double livingStreets = request.useLivingStreets() == null ? 0.1 : request.useLivingStreets();
+        double tracks = request.useTracks() == null ? 0.0 : request.useTracks();
+        double ferry = request.useFerry() == null ? 0.0 : request.useFerry();
+        int topSpeed = request.topSpeed() == null ? 90 : request.topSpeed();
+
         if (!Objects.equals(route.getUseHighways(), highways) || !Objects.equals(route.getUseTolls(), tolls)
-                || !Objects.equals(route.getUseTrails(), trails)) route.invalidateCalculation();
-        route.setUseHighways(highways); route.setUseTolls(tolls); route.setUseTrails(trails);
+                || !Objects.equals(route.getUseTrails(), trails) || !Objects.equals(route.getUseCurvature(), curvature)
+                || !Objects.equals(route.getUseLivingStreets(), livingStreets) || !Objects.equals(route.getUseTracks(), tracks)
+                || !Objects.equals(route.getUseFerry(), ferry) || !Objects.equals(route.getTopSpeed(), topSpeed)) {
+            route.invalidateCalculation();
+        }
+        route.setUseHighways(highways);
+        route.setUseTolls(tolls);
+        route.setUseTrails(trails);
+        route.setUseCurvature(curvature);
+        route.setUseLivingStreets(livingStreets);
+        route.setUseTracks(tracks);
+        route.setUseFerry(ferry);
+        route.setTopSpeed(topSpeed);
     }
 
     private User requireOwner(String username) {

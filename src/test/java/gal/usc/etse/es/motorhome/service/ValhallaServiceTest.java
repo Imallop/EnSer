@@ -98,6 +98,11 @@ class ValhallaServiceTest {
         var payload = mapper.readTree(body);
         assertEquals("motorcycle", payload.path("costing").asText());
         assertEquals("geojson", payload.path("shape_format").asText());
+        var options=payload.path("costing_options").path("motorcycle");
+        assertEquals(.5,options.path("use_curvature").asDouble());
+        assertEquals(.1,options.path("use_living_streets").asDouble());
+        assertEquals(0,options.path("use_tracks").asDouble());
+        assertEquals(90,options.path("top_speed").asInt());
         assertEquals("through", payload.path("locations").path(1).path("type").asText());
         assertEquals("break", payload.path("locations").path(0).path("type").asText());
         assertEquals(500, payload.path("locations").path(0).path("radius").asInt());

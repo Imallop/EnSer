@@ -32,8 +32,9 @@ public class RouteController {
     }
 
     @GetMapping
-    public Page<RouteResponse> list(@PageableDefault(size = 20, sort = "id") Pageable pageable) {
-        return service.list(pageable);
+    public Page<RouteResponse> list(@PageableDefault(size = 20, sort = "id") Pageable pageable,
+            @RequestParam(defaultValue="") String q) {
+        return q.isBlank() ? service.list(pageable) : service.search(q, pageable);
     }
 
     @GetMapping("/{id}")

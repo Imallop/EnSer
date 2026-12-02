@@ -87,6 +87,27 @@ public class RouteWaypointService {
         return responses(ordered);
     }
 
+    @Transactional
+    public List<RouteWaypointResponse> replace(Long routeId, WaypointListRequest request) {
+        jdbc.execute("LOCK TABLE places IN SHARE ROW EXCLUSIVE MODE");
+        Route route = requireRoute(routeId, true);
+        // Validar todos los lugares antes de tocar los puntos existentes.
+        List<SavedPlace> selected = request.placeIds().stream().map(places::requireVisible).toList();
+        List<RouteWaypoint> previous = waypoints.findByRouteIdOrderByPositionAsc(routeId);
+        if (previous.stream().map(point -> point.getSavedPlace().getId()).toList().equals(request.placeIds())) {
+            return responses(previous);
+        }
+        waypoints.deleteAll(previous); waypoints.flush();
+        List<RouteWaypoint> replacement = new ArrayList<>();
+        for (SavedPlace saved : selected) {
+            RouteWaypoint point = new RouteWaypoint();
+            point.setRoute(route); point.setSavedPlace(saved); point.setPosition(replacement.size());
+            replacement.add(point);
+        }
+        waypoints.saveAllAndFlush(replacement); route.invalidateCalculation();
+        return responses(replacement);
+    }
+
     // Posiciones negativas temporales evitan colisiones con la restricción UNIQUE al reordenar.
     private void saveOrder(List<RouteWaypoint> points) {
         for (int i = 0; i < points.size(); i++) points.get(i).setPosition(-i - 1);

@@ -78,7 +78,12 @@ public class ValhallaService {
         Map<String, Object> preferences = Map.of(
                 "use_highways", route.getUseHighways() == null ? 0.5 : route.getUseHighways(),
                 "use_tolls", route.getUseTolls() == null ? 0.5 : route.getUseTolls(),
-                "use_trails", route.getUseTrails() == null ? 0.0 : route.getUseTrails());
+                "use_trails", route.getUseTrails() == null ? 0.0 : route.getUseTrails(),
+                "use_curvature", route.getUseCurvature() == null ? 0.5 : route.getUseCurvature(),
+                "use_living_streets", route.getUseLivingStreets() == null ? 0.1 : route.getUseLivingStreets(),
+                "use_tracks", route.getUseTracks() == null ? 0.0 : route.getUseTracks(),
+                "use_ferry", route.getUseFerry() == null ? 0.0 : route.getUseFerry(),
+                "top_speed", route.getTopSpeed() == null ? 90 : route.getTopSpeed());
         Map<String, Object> payload = Map.of("locations", locations, "costing", "motorcycle",
                 "costing_options", Map.of("motorcycle", preferences), "units", "kilometers",
                 "format", "osrm", "shape_format", "geojson");

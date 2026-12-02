@@ -30,6 +30,10 @@ public class RouteWaypointController {
             @Valid @RequestBody RouteWaypointRequest request) { return waypoints.update(id, waypointId, request); }
     @DeleteMapping("/{waypointId}") @ResponseStatus(HttpStatus.NO_CONTENT)
     public void delete(@PathVariable Long id, @PathVariable Long waypointId) { waypoints.delete(id, waypointId); }
+    @PutMapping
+    public List<RouteWaypointResponse> replace(@PathVariable Long id, @Valid @RequestBody WaypointListRequest request) {
+        return waypoints.replace(id, request);
+    }
     @PutMapping("/order")
     public List<RouteWaypointResponse> reorder(@PathVariable Long id, @Valid @RequestBody WaypointOrderRequest request) {
         return waypoints.reorder(id, request);

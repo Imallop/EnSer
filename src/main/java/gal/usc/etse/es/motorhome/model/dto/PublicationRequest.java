@@ -1,11 +1,10 @@
 package gal.usc.etse.es.motorhome.model.dto;
 
-import jakarta.validation.constraints.NotBlank;
-import jakarta.validation.constraints.NotNull;
+import jakarta.validation.constraints.*;
 
 public record PublicationRequest(
         Long routeId,
-        @NotBlank String title,
-        @NotBlank String content,
-        byte[] photo) {
+        @NotBlank @Size(max=255) String title,
+        @NotBlank @Size(max=5000) String content,
+        @Size(max=2097152) byte[] photo) {
 }

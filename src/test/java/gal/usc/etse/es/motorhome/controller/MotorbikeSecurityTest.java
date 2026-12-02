@@ -89,4 +89,16 @@ class MotorbikeSecurityTest {
                 .contentType(MediaType.APPLICATION_JSON).content("{}"))
                 .andExpect(status().isBadRequest());
     }
+    @Test
+    void rejectsNegativeTechnicalSpecifications() throws Exception {
+        when(authentication.parseJWT("valid")).thenReturn(
+                new gal.usc.etse.es.motorhome.model.dto.User("ana", null, "Ana"));
+        for (String invalid : java.util.List.of("\"displacementCc\":-1", "\"powerCv\":0", "\"weightKg\":-10")) {
+            mvc.perform(post("/motorbikes").header("Authorization", "Bearer valid")
+                    .contentType(MediaType.APPLICATION_JSON)
+                    .content("{\"brand\":\"Honda\",\"model\":\"CB500\",\"year\":2020," + invalid + "}"))
+                    .andExpect(status().isBadRequest());
+        }
+        verifyNoInteractions(motorbikes);
+    }
 }

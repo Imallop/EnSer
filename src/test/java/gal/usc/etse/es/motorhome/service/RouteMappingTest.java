@@ -20,6 +20,7 @@ class RouteMappingTest {
         assertNotNull(emf);
         try (var em = emf.createEntityManager()) {
             var repositories = new JpaRepositoryFactory(em);
+            assertNotNull(repositories.getRepository(UserRepository.class));
             assertNotNull(repositories.getRepository(SavedPlaceRepository.class));
             assertNotNull(repositories.getRepository(PlaceRepository.class));
             assertNotNull(repositories.getRepository(RouteWaypointRepository.class));
