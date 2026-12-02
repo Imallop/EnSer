@@ -5,7 +5,6 @@ const refreshKey = "rutalibre_refresh";
 let refreshInFlight = null;
 let session = JSON.parse(localStorage.getItem(userKey) || "null");
 let routeDraft = { routeId: null, waypoints: [] };
-let currentRouteId = null;
 
 const main = document.querySelector("#mainContent");
 const loginDialog = document.querySelector("#loginDialog");
@@ -73,291 +72,659 @@ async function api(path, options = {}, retried = false) {
   return response.json();
 }
 
-function pageHeader(title, actionText = "") {
-  return `<header class="feed-header"><h1>${title}</h1>${actionText ? `<button data-action="${actionText}">${actionText}</button>` : ""}</header>`;
+function pageHeader(title, subtitle = '', actions = '') {
+  return `<header class="page-top"><div><span class="eyebrow">MOTORHOME / ${escapeHtml(t(title).toUpperCase())}</span><h1>${escapeHtml(t(title))}</h1>${subtitle ? `<p>${escapeHtml(t(subtitle))}</p>` : ''}</div><div class="top-actions">${actions}</div></header>`;
 }
-
-function escapeHtml(value = "") {
-  return String(value).replace(/[&<>'"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", "'": "&#39;", '"': "&quot;" }[c]));
-}
-
-function toast(message) {
-  const element = document.createElement("div");
-  element.className = "toast"; element.textContent = message;
-  document.querySelector("#toastRegion").append(element);
-  setTimeout(() => element.remove(), 4200);
-}
-
-function isAuthenticated() { return Boolean(localStorage.getItem(tokenKey)); }
-
-function requireAuth() {
-  if (isAuthenticated()) return true;
-  loginDialog.showModal();
-  return false;
-}
-
-function logout(show = true) {
-  const refreshToken = localStorage.getItem(refreshKey);
-  localStorage.removeItem(tokenKey); localStorage.removeItem(userKey);
-  localStorage.removeItem(refreshKey); session = null;
-  if (refreshToken) {
-    fetch(API + "/auth/logout", {
-      method: "POST", headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ refreshToken })
-    }).catch(() => { if (show) toast("Sesión cerrada en este navegador; no se pudo revocar en el servidor"); });
+const $ = selector => document.querySelector(selector);
+const dialog = $('#editorDialog');
+const colors = { blue: '#8bd5ff', red: '#ff9c9c', green: '#9be0b4', violet: '#c4b0ff', orange: '#ffbd8a', pink: '#f5abe2' };
+const colorNames = { blue: 'Azul', red: 'Rojo', green: 'Verde', violet: 'Violeta', orange: 'Naranja', pink: 'Rosa' };
+let preferences;
+try { preferences = JSON.parse(localStorage.getItem('motorhome_preferences') || '{}'); } catch { preferences = {}; }
+let currentMap = null, mapLayers = [], poiLayer = null, lineLayer = null;
+let currentView = 0, currentPost = null, currentPlaces = [], addressResults = [];
+let searchQuery = '', profileTab = 'publications', profileUsername = null;
+let editorBusy = false, composerPhoto = null, composerExisting = null;
+let previousHash = location.hash;
+let bikePhoto = null;
+let routeDirty = false;
+const defaultOptions = { useHighways: 0, useTolls: 0, useTrails: 0, useCurvature: 0.8, useLivingStreets: 0, useTracks: 0, useFerry: 0, topSpeed: 90 };
+const icons = {
+ home: '<path d="m3 10 9-7 9 7v10a1 1 0 0 1-1 1h-5v-7H9v7H4a1 1 0 0 1-1-1Z"/>',
+ compass: '<circle cx="12" cy="12" r="9"/><path d="m16 8-2 6-6 2 2-6Z"/>',
+ search: '<circle cx="10.5" cy="10.5" r="6.5"/><path d="m16 16 5 5"/>',
+ route: '<circle cx="5" cy="5" r="2"/><circle cx="19" cy="19" r="2"/><path d="M7 5h8a4 4 0 0 1 0 8H9a3 3 0 0 0 0 6h8"/>',
+ pin: '<path d="M19 10c0 6-7 11-7 11S5 16 5 10a7 7 0 1 1 14 0Z"/><circle cx="12" cy="10" r="2"/>',
+ user: '<circle cx="12" cy="8" r="4"/><path d="M4 21v-2a8 8 0 0 1 16 0v2"/>',
+ plus: '<path d="M12 5v14M5 12h14"/>',
+ settings: '<path d="m9 3-.8 2-2 .9-2-.3-2 3.4 1.4 1.6v2.8L2.2 15l2 3.4 2-.3 2 .9.8 2h4l.8-2 2-.9 2 .3 2-3.4-1.4-1.6v-2.8l1.4-1.6-2-3.4-2 .3-2-.9-.8-2Z"/><circle cx="11" cy="12" r="3"/>',
+ arrow: '<path d="M4 12h16m-6-6 6 6-6 6"/>', back:'<path d="m14 5-7 7 7 7"/>',
+ comment:'<path d="M21 11a9 9 0 0 1-9 9H4l-2 2V11a9 9 0 0 1 19 0Z"/>',
+ edit:'<path d="m15 4 5 5M3 21l5-1L21 7a2 2 0 0 0-5-5L3 15Z"/>',
+ bike:'<circle cx="5" cy="16" r="4"/><circle cx="19" cy="16" r="4"/><path d="m8 6 4 10H5l5-7h7l-2-5h-3"/>',
+ photo:'<rect x="3" y="3" width="18" height="18" rx="3"/><circle cx="8" cy="8" r="2"/><path d="m3 17 6-6 4 4 3-3 5 5"/>',
+ globe:'<circle cx="12" cy="12" r="9"/><ellipse cx="12" cy="12" rx="4" ry="9"/><path d="M3 12h18"/>',
+ lock:'<rect x="5" y="10" width="14" height="11" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/>',
+ logout:'<path d="M10 3H4v18h6M10 12h11m-4-4 4 4-4 4"/>',
+ trash:'<path d="M3 6h18M9 6V3h6v3M5 6l1 15h12l1-15M10 10v7m4-7v7"/>',
+ check:'<path d="m4 12 5 5L20 6"/>', heart:'<path d="M20 5c-3-3-7-1-8 1-1-2-5-4-8-1-5 5 8 15 8 15S25 10 20 5Z"/>',
+ clock:'<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>'
+};
+function icon(name) { return `<svg class="icon" viewBox="0 0 24 24" aria-hidden="true">${icons[name] || icons.route}</svg>`; }
+function t(text) { return preferences.language === 'gl' ? (galician[text] || text) : text; }
+function translate(root = document) {
+  if (preferences.language !== 'gl') return;
+  const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
+  while (walker.nextNode()) {
+    const node = walker.currentNode, text = node.nodeValue.trim();
+    if (!node.parentElement?.closest('script,style,[data-user-text]') && galician[text]) node.nodeValue = node.nodeValue.replace(text, galician[text]);
   }
-  updateUser();
-  if (show) toast("Sesión cerrada");
-  location.hash = "#inicio";
+  root.querySelectorAll?.('[placeholder],[aria-label]').forEach(el => ['placeholder', 'aria-label'].forEach(attr => {
+    const value = el.getAttribute(attr); if (galician[value]) el.setAttribute(attr, galician[value]);
+  }));
+}
+function applyPreferences() {
+  const accent = colors[preferences.color] || colors.blue;
+  document.documentElement.style.setProperty('--accent', accent);
+  document.documentElement.style.setProperty('--font-scale', ['1','1.1','1.2'].includes(preferences.fontSize) ? preferences.fontSize : '1');
+  document.documentElement.dataset.theme = preferences.theme === 'light' ? 'light' : 'dark';
+  document.documentElement.lang = preferences.language === 'gl' ? 'gl' : 'es';
+  document.querySelector('meta[name=theme-color]').content = preferences.theme === 'light' ? '#f4f6f7' : '#080a0c';
+}
+function escapeHtml(value = '') { return String(value ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); }
+function toast(message) {
+  const el = document.createElement('div'); el.className='toast'; el.textContent=t(message);
+  $('#toastRegion').append(el); setTimeout(() => el.remove(), 5500);
+}
+function isAuthenticated() { return Boolean(localStorage.getItem(tokenKey)); }
+function requireAuth() { if (isAuthenticated()) return true; loginDialog.showModal(); return false; }
+function updateUser() {
+  $('#sidebarName').textContent = session?.name || t('Invitado');
+  $('#sidebarHandle').textContent = session?.id ? '@'+session.id : t('Inicia sesión');
+  $('#sidebarAvatar').textContent = (session?.name || 'M').charAt(0).toUpperCase();
+}
+function logout(show = true) {
+  const refreshToken=localStorage.getItem(refreshKey);
+  localStorage.removeItem(tokenKey); localStorage.removeItem(refreshKey); localStorage.removeItem(userKey); session=null;
+  if(refreshToken) fetch(API+'/auth/logout',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({refreshToken})})
+    .catch(()=>{if(show)toast('Sesión cerrada en este navegador; no se pudo revocar en el servidor');});
+  updateUser(); if(show)toast('Sesión cerrada'); navigate('#inicio');
+}
+function date(value) { return new Date(value).toLocaleDateString(preferences.language === 'gl' ? 'gl-ES':'es-ES',{day:'numeric',month:'short',year:'numeric'}); }
+function distance(value) { return value == null ? t('Sin calcular') : `${Number(value).toFixed(1)} km`; }
+function duration(value) { if(value==null)return '—'; const m=Math.round(value/60);return m>=60?`${Math.floor(m/60)} h ${m%60} min`:`${m} min`; }
+function empty(title, text, action='') { return `<div class="empty-state">${icon('route')}<h2>${escapeHtml(t(title))}</h2><p>${escapeHtml(t(text))}</p>${action}</div>`; }
+function own(username) { return session?.id === username; }
+function action(name, label, extra='', style='') { return `<button type="button" class="${style}" data-action="${name}" ${extra}>${escapeHtml(t(label))}</button>`; }
+function photoUrl(photo) {
+  if(typeof photo!=='string'|| !/^[A-Za-z0-9+/=]+$/.test(photo))return '';
+  let mime=photo.startsWith('/9j/')?'image/jpeg':photo.startsWith('iVBOR')?'image/png':photo.startsWith('UklGR')?'image/webp':null;
+  return mime ? `data:${mime};base64,${photo}` : '';
+}
+function postCard(post) {
+  const image=photoUrl(post.photo);
+  return `<article class="post" data-post="${post.id}"><header class="post-head"><a class="avatar" href="#perfil/${encodeURIComponent(post.authorUsername)}">${escapeHtml(post.authorUsername?.charAt(0).toUpperCase())}</a><div class="meta"><a href="#perfil/${encodeURIComponent(post.authorUsername)}"><b data-user-text>@${escapeHtml(post.authorUsername)}</b></a><small>${date(post.createdAt)}</small></div>${own(post.authorUsername)?action('edit-post','Editar',`data-id="${post.id}"`,'small ghost'):''}</header><div class="post-body"><h3 data-user-text>${escapeHtml(post.title)}</h3><p data-user-text>${escapeHtml(post.content)}</p></div>${image?`<img class="post-photo" src="${image}" loading="lazy" alt="Fotografía de la publicación">`:''}${post.routeId?`<a class="post-route" href="#ruta/${post.routeId}">${icon('route')}<span>${t('Ruta vinculada')} · #${post.routeId}</span>${icon('arrow')}</a>`:''}<footer class="post-footer"><button data-action="comments" data-id="${post.id}">${icon('comment')}${t('Comentarios')}</button><button data-action="share" data-id="${post.id}">${icon('arrow')}${t('Compartir')}</button></footer></article>`;
+}
+function routeCard(route) {
+  return `<article class="card route-card"><div class="route-art"><div class="route-preview-map" ${route.calculated?`data-route-preview="${route.id}" data-preview-state="pending"`:''} aria-hidden="true"></div><span class="route-preview-status">${route.calculated?t('Cargando mapa…'):t('Sin calcular')}</span><a class="route-preview-link" href="#ruta/${route.id}" aria-label="${escapeHtml(t('Ver ruta')+': '+route.name)}"></a><span class="tag">${route.privateRoute?t('Privada'):t('Pública')}</span>${route.calculated?`<a class="route-preview-attribution" href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer">© OpenStreetMap</a>`:''}</div><div class="route-info"><h3 data-user-text>${escapeHtml(route.name)}</h3><p><a href="#perfil/${encodeURIComponent(route.ownerUsername)}" data-user-text>@${escapeHtml(route.ownerUsername)}</a></p><div class="route-meta"><span><strong>${distance(route.distanceKm)}</strong></span><span>${duration(route.durationSeconds)}</span></div><div class="actions"><a class="button" href="#ruta/${route.id}">${t('Ver ruta')} ↗</a>${own(route.ownerUsername)?`<a class="muted small" href="#editar/${route.id}">${t('Editar')}</a>`:''}</div></div></article>`;
+}
+// Cada miniatura tiene su propio mapa; nunca sustituye al mapa del editor.
+const routePreviewMaps = new Map();
+let routePreviewObserver = null;
+
+function clearRoutePreviews() {
+  routePreviewObserver?.disconnect();
+  routePreviewMaps.forEach(map => map.remove());
+  routePreviewMaps.clear();
 }
 
-function updateUser() {
-  const name = session?.name || "Invitado";
-  const handle = session?.id ? `@${session.id}` : "Inicia sesión";
-  document.querySelector("#sidebarName").textContent = name;
-  document.querySelector("#sidebarHandle").textContent = handle;
-  document.querySelector("#sidebarAvatar").textContent = name.charAt(0).toUpperCase();
+function observeRoutePreviews(root = main) {
+  routePreviewObserver?.disconnect();
+  for (const [element, map] of routePreviewMaps) {
+    if (!element.isConnected) { map.remove(); routePreviewMaps.delete(element); }
+  }
+  const pending = root.querySelectorAll('[data-route-preview][data-preview-state="pending"]');
+  if (typeof IntersectionObserver === 'undefined') {
+    pending.forEach(element => { void loadRoutePreview(element); });
+    return;
+  }
+  routePreviewObserver = new IntersectionObserver(entries => {
+    for (const entry of entries) {
+      if (!entry.isIntersecting) continue;
+      routePreviewObserver.unobserve(entry.target);
+      void loadRoutePreview(entry.target);
+    }
+  }, { rootMargin: '100px' });
+  pending.forEach(element => routePreviewObserver.observe(element));
+}
+
+async function loadRoutePreview(element) {
+  if (!element.isConnected || element.dataset.previewState !== 'pending') return;
+  element.dataset.previewState = 'loading';
+  const view = currentView;
+  const status = element.parentElement.querySelector('.route-preview-status');
+  try {
+    if (!window.L) throw new Error('Mapa no disponible');
+    const geometry = await api(`/routes/${element.dataset.routePreview}/geometry`);
+    if (!element.isConnected || view !== currentView) return;
+    if (geometry.type !== 'LineString' || geometry.coordinates?.length < 2) throw new Error('Sin geometría');
+    const map = L.map(element, {
+      zoomControl: false, attributionControl: false, dragging: false,
+      scrollWheelZoom: false, doubleClickZoom: false, touchZoom: false,
+      boxZoom: false, keyboard: false, zoomAnimation: false, fadeAnimation: false
+    });
+    routePreviewMaps.set(element, map);
+    L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 19 }).addTo(map);
+    const line = L.geoJSON(geometry, {
+      interactive: false,
+      style: { color: colors[preferences.color] || colors.blue, weight: 4, opacity: 1 }
+    }).addTo(map);
+    map.fitBounds(line.getBounds(), { padding: [18, 18], maxZoom: 14, animate: false });
+    status.hidden = true;
+    element.dataset.previewState = 'ready';
+  } catch (error) {
+    routePreviewMaps.get(element)?.remove();
+    routePreviewMaps.delete(element);
+    if (!element.isConnected || view !== currentView) return;
+    element.dataset.previewState = 'error';
+    status.textContent = t('Vista previa no disponible');
+  }
+}
+
+function bikeCard(bike) {
+  const specs=[bike.displacementCc == null ? null : `${bike.displacementCc} cc`,
+    bike.powerCv == null ? null : `${bike.powerCv} CV`].filter(Boolean).join(' · ');
+  return `<article class="card bike-card"><a class="bike-card-main" href="#moto/${bike.id}" aria-label="${escapeHtml(bike.brand+' '+bike.model)}">${photoUrl(bike.photo)?`<img class="bike-photo" src="${photoUrl(bike.photo)}" alt="${escapeHtml(bike.brand+' '+bike.model)}" loading="lazy">`:`<span class="bike-icon">${icon('bike')}</span>`}<div class="info"><h3 data-user-text>${escapeHtml(bike.brand)} ${escapeHtml(bike.model)}</h3><p>${bike.year || '—'}${specs?' · '+escapeHtml(specs):''}</p><small class="bike-view">${t('Ver ficha')} ↗</small></div></a>${own(bike.ownerUsername)?action('edit-bike','Editar',`data-id="${bike.id}"`,'small ghost'):''}</article>`;
+}
+function optionalNumber(value) { return value == null || String(value).trim() === '' ? null : Number(value); }
+function specification(label,value,unit='') {
+  return `<div><dt>${escapeHtml(t(label))}</dt><dd data-user-text>${value == null || value === '' ? escapeHtml(t('Sin especificar')) : escapeHtml(value)+(unit?' '+unit:'')}</dd></div>`;
+}
+async function renderBike(id,view) {
+  const bike=await api(`/motorbikes/${id}`);if(view!==currentView)return;
+  const image=photoUrl(bike.photo);
+  main.innerHTML=pageHeader('Garaje','',`<a class="button" href="#perfil/${encodeURIComponent(bike.ownerUsername)}/motorbikes">${t('Volver al garaje')}</a>${own(bike.ownerUsername)?action('edit-bike','Editar',`data-id="${bike.id}"`,'primary'):''}`)+
+    `<section class="bike-detail"><div class="bike-detail-photo">${image?`<img src="${image}" alt="${escapeHtml(bike.brand+' '+bike.model)}">`:`<div class="bike-no-photo">${icon('bike')}<p>${t('Sin foto')}</p></div>`}</div><div class="card bike-detail-info"><span class="eyebrow">${t('Ficha de la moto')}</span><h1 data-user-text>${escapeHtml(bike.brand)} ${escapeHtml(bike.model)}</h1><a class="muted" href="#perfil/${encodeURIComponent(bike.ownerUsername)}" data-user-text>@${escapeHtml(bike.ownerUsername)}</a><dl class="bike-specs">${specification('Marca',bike.brand)}${specification('Modelo',bike.model)}${specification('Año',bike.year)}${specification('Categoría',bike.category)}${specification('Cilindrada',bike.displacementCc,'cc')}${specification('Potencia',bike.powerCv,'CV')}${specification('Peso',bike.weightKg,'kg')}</dl></div></section>${bike.description?`<section class="card bike-description"><h2>${t('Descripción')}</h2><p data-user-text>${escapeHtml(bike.description)}</p></section>`:''}`;
+}
+function addMore(data, target, type) {
+  const info=data.page || {}, page=info.number ?? data.number ?? 0, total=info.totalPages ?? data.totalPages ?? 1;
+  const previous=target.parentElement.querySelector('.load-more'); previous?.remove();
+  if(page+1<total) target.insertAdjacentHTML('afterend',`<div class="load-more">${action('more','Cargar más',`data-kind="${type}" data-page="${page+1}"`)}</div>`);
+}
+function navigate(hash) {
+  // hashchange renderiza las pantallas nuevas; si ya estamos ahí, basta con recargarla una vez.
+  if (location.hash === hash) return renderPage();
+  location.hash = hash;
 }
 
 async function renderPage() {
-  let page = location.hash.replace("#", "") || "inicio";
-  document.querySelectorAll("[data-route]").forEach(link => link.classList.toggle("active", link.dataset.route === page));
-  main.focus({ preventScroll: true });
+  const view=++currentView;
+  clearRoutePreviews();
+  if(currentMap){currentMap.remove();currentMap=null;} mapLayers=[];poiLayer=null;lineLayer=null;
+  const [page,id,tab]=(location.hash.slice(1)||'inicio').split('/');
+  const section=page==='editar'?'crear':page==='ruta'?'explorar':page==='moto'?'perfil':page;
+  document.querySelectorAll('[data-route]').forEach(el=>{el.classList.toggle('active',el.dataset.route===section);if(el.dataset.route===section)el.setAttribute('aria-current','page');else el.removeAttribute('aria-current');});
+  main.classList.toggle('map-page',page==='crear'||page==='editar');
+  main.innerHTML='<div class="loading" role="status">Cargando…</div>';
   try {
-    if (page === "crear") await renderCreate();
-    else if (page === "perfil") await renderProfile();
-    else if (page === "explorar") await renderExplore();
-    else await renderHome();
-  } catch (error) { main.innerHTML = pageHeader("Error") + `<div class="empty-state"><div class="empty-icon">⚠</div><p>${escapeHtml(error.message)}</p></div>`; }
+    if(!isAuthenticated()){
+      main.innerHTML=pageHeader('Motorhome','La carretera se disfruta más en compañía.')+empty('Tu próxima escapada empieza aquí.','Inicia sesión para descubrir publicaciones, crear rutas y guardar tus lugares.',action('login','Iniciar sesión','','primary'));
+    } else if(page==='inicio') await renderHome(view);
+    else if(page==='explorar') await renderExplore(view);
+    else if(page==='personas') await renderPeople(view);
+    else if(page==='publicacion') await renderPublication(Number(id),view);
+    else if(page==='moto') await renderBike(Number(id),view);
+    else if(page==='perfil') await renderProfile(id||session.id,tab||'publications',view);
+    else if(page==='crear'||page==='editar') await renderPlanner(page==='editar'?Number(id):null,view);
+    else if(page==='ruta') await renderRoute(Number(id),view);
+    else if(page==='lugares') await renderPlaces(view);
+    else if(page==='ajustes') renderSettings();
+    else location.hash='#inicio';
+    if(view===currentView){translate(main); main.focus({preventScroll:true});}
+  }catch(error){if(view===currentView)main.innerHTML=pageHeader('Motorhome')+empty('No se pudo cargar',error.message,action('retry','Reintentar'));}
 }
-
-async function renderHome() {
-  main.innerHTML = pageHeader("Inicio", "Publicar") + `<section class="composer" id="quickComposer"><textarea maxlength="500" placeholder="¿Qué ruta recorres hoy?"></textarea><div class="composer-actions"><button class="secondary" data-go="crear">＋ Ruta</button><button class="primary" id="quickPost">Publicar</button></div></section><div id="homeFeed"><div class="empty-state">Cargando publicaciones…</div></div>`;
-  if (!isAuthenticated()) document.querySelector("#quickComposer").style.display = "none";
-  loadFeed();
+async function renderPublication(id,view) {
+  const post=await api(`/publications/${id}`);if(view!==currentView)return;
+  main.innerHTML=`<div class="content-narrow">${pageHeader('Publicación','',`<a class="button" href="#inicio">${t('Atrás')}</a>`)}${postCard(post)}</div>`;
 }
-
-async function loadFeed() {
-  const feed = document.querySelector("#homeFeed");
-  if (!feed) return;
-  try {
-    const data = await api("/publications?page=0&size=20&sort=createdAt,desc");
-    const items = data.content || [];
-    if (!items.length) {
-      feed.innerHTML = `<div class="empty-state"><div class="empty-icon">🏍️</div><h2>El viaje empieza aquí</h2><p>Crea una publicación o una ruta para comenzar la comunidad.</p></div>`;
-      return;
-    }
-    feed.innerHTML = items.map(publicationCard).join("");
-  } catch (error) {
-    feed.innerHTML = `<div class="empty-state"><p>${escapeHtml(error.message)}</p></div>`;
+async function renderHome(view) {
+  main.innerHTML=`<div class="content-narrow">${pageHeader('Inicio','La carretera se disfruta más en compañía.',`<a class="settings-link" href="#ajustes" aria-label="Ajustes">${icon('settings')}</a>`)}<div class="subnav"><span class="active">${t('Publicaciones')}</span></div><div class="feed-intro"><span class="avatar">${escapeHtml(session.name?.charAt(0)||'M')}</span><button class="compose-trigger" data-action="compose">¿Qué hay después de la próxima curva?</button>${icon('photo')}</div><div id="feedItems"></div></div>`;
+  await loadFeed(0,view);
+}
+async function loadFeed(page,view=currentView) {
+  const data=await api(`/publications?page=${page}&size=10&sort=createdAt,desc`);
+  if(view!==currentView)return;
+  const target=$('#feedItems');if(!target)return;
+  if(!page)target.innerHTML='';
+  target.insertAdjacentHTML('beforeend',data.content.length?data.content.map(postCard).join(''):empty('La primera historia puede ser la tuya.','Publica una foto, cuenta una salida o comparte una ruta.',action('compose','Crear publicación','','primary')));
+  addMore(data,target,'feed'); translate(target);
+}
+async function renderExplore(view) {
+  main.innerHTML=pageHeader('Explorar rutas','Encuentra un nuevo camino para tu próxima salida.',`<a class="primary button" href="#crear">＋ ${t('Crear ruta')}</a>`)+`<form id="routeSearch" class="search-form"><input name="q" placeholder="Nombre de la ruta…" maxlength="100" value="${escapeHtml(searchQuery)}" aria-label="Buscar rutas"><button type="submit">${icon('search')}${t('Buscar')}</button></form><div class="grid" id="routeItems"></div>`;
+  await loadRoutes(0,view);
+}
+async function loadRoutes(page,view=currentView) {
+  const data=await api(`/routes?q=${encodeURIComponent(searchQuery)}&page=${page}&size=12&sort=createdAt,desc`);if(view!==currentView)return;
+  const target=$('#routeItems');if(!target)return;if(!page)target.innerHTML='';
+  target.insertAdjacentHTML('beforeend',data.content.length?data.content.map(routeCard).join(''):empty('Sin rutas por aquí.','Prueba otra búsqueda o crea tu propia ruta.'));
+  addMore(data,target,'routes');translate(target);observeRoutePreviews(main);
+}
+async function renderPeople(view) {
+  main.innerHTML=pageHeader('Buscar personas','Descubre a quienes comparten tu forma de viajar.')+`<form id="peopleSearch" class="search-form"><input name="q" placeholder="Nombre o usuario" maxlength="100" aria-label="Nombre o usuario"><button>${icon('search')}${t('Buscar')}</button></form><div id="peopleItems" class="people-list"></div>`;
+  await loadPeople(0,'',view);
+}
+async function loadPeople(page,q,view=currentView) {
+  const data=await api(`/users?q=${encodeURIComponent(q)}&page=${page}&size=15`);if(view!==currentView)return;
+  const target=$('#peopleItems');if(!target)return;if(!page)target.innerHTML='';target.dataset.query=q;
+  target.insertAdjacentHTML('beforeend',data.content.length?data.content.map(p=>`<a class="card person" href="#perfil/${encodeURIComponent(p.username)}"><span class="avatar">${escapeHtml(p.name.charAt(0))}</span><div class="person-text"><b data-user-text>${escapeHtml(p.name)}</b><p data-user-text>@${escapeHtml(p.username)}</p>${p.description?`<p data-user-text>${escapeHtml(p.description)}</p>`:''}</div>${icon('arrow')}</a>`).join(''):empty('No encontramos a esa persona.','Prueba con su nombre o su usuario.'));
+  addMore(data,target,'people');translate(target);
+}
+async function renderProfile(username,tab,view) {
+  const profile=await api(`/users/${encodeURIComponent(username)}`);if(view!==currentView)return;
+  profileUsername=username;profileTab=['publications','routes','motorbikes'].includes(tab)?tab:'publications';
+  const mine=own(username);
+  main.innerHTML=pageHeader(mine?'Mi perfil':'Perfil','',`<a class="settings-link" href="#ajustes" aria-label="Ajustes">${icon('settings')}</a>`)+`<section class="profile-header"><span class="avatar profile-avatar">${escapeHtml(profile.name.charAt(0))}</span><div class="info"><h1 data-user-text>${escapeHtml(profile.name)}</h1><span class="muted" data-user-text>@${escapeHtml(profile.username)}</span><p data-user-text>${escapeHtml(profile.description||'')}</p>${mine?`<div class="actions">${action('edit-profile','Editar perfil')}${action('logout','Cerrar sesión','','ghost')}</div>`:''}</div></section><nav class="subnav" aria-label="Secciones del perfil">${[['publications','Publicaciones'],['routes','Rutas'],['motorbikes','Garaje']].map(([key,title])=>`<a class="${profileTab===key?'active':''}" href="#perfil/${encodeURIComponent(username)}/${key}">${t(title)}</a>`).join('')}</nav>${mine&&profileTab==='routes'?`<div class="actions"><a class="primary button" href="#crear">＋ ${t('Crear ruta')}</a></div>`:''}${mine&&profileTab==='motorbikes'?`<div class="actions">${action('add-bike','Añadir moto','','primary')}</div>`:''}<div id="profileItems" class="${profileTab==='publications'?'content-narrow':'grid'}"></div>`;
+  await loadProfile(0,view);
+}
+async function loadProfile(page,view=currentView) {
+  const data=await api(`/users/${encodeURIComponent(profileUsername)}/${profileTab}?page=${page}&size=12&sort=id,desc`);if(view!==currentView)return;
+  const target=$('#profileItems');if(!target)return;if(!page)target.innerHTML='';
+  const renderer=profileTab==='publications'?postCard:profileTab==='routes'?routeCard:bikeCard;
+  target.insertAdjacentHTML('beforeend',data.content.length?data.content.map(renderer).join(''):empty('Todavía no hay nada aquí.','Las publicaciones, rutas y motos aparecerán en su pestaña.'));
+  addMore(data,target,'profile');translate(target);if(profileTab==='routes')observeRoutePreviews(main);
+}
+function openDialog(html) { dialog.innerHTML=`<button type="button" class="dialog-close" data-close aria-label="Cerrar">×</button>${html}`;if(!dialog.open)dialog.showModal();translate(dialog); }
+function formError(error,form) { let target=form.querySelector('.form-error');if(!target){target=document.createElement('p');target.className='form-error';form.append(target);}target.textContent=error.message; }
+async function busy(form,task) {
+  const submit=form.querySelector('[type=submit]');if(submit)submit.disabled=true;
+  try{await task();}catch(e){formError(e,form);}finally{if(submit)submit.disabled=false;}
+}
+async function compose(post=null) {
+  if(!requireAuth())return;
+  composerExisting=post;composerPhoto=post?.photo||null;
+  const data=await api(`/users/${encodeURIComponent(session.id)}/routes?size=100&sort=id,desc`);
+  openDialog(`<span class="eyebrow">TU HISTORIA EN LA CARRETERA</span><h2>${post?'Editar publicación':'Crear publicación'}</h2><form id="publicationForm"><label>Título<input name="title" maxlength="255" required value="${escapeHtml(post?.title||'')}" placeholder="Una salida para recordar"></label><label>Texto<textarea name="content" maxlength="5000" required placeholder="Cuenta cómo fue el camino…">${escapeHtml(post?.content||'')}</textarea></label><label>Ruta vinculada<select name="routeId"><option value="">${t('Sin ruta vinculada')}</option>${data.content.filter(r=>!r.privateRoute).map(r=>`<option value="${r.id}" ${r.id===post?.routeId?'selected':''}>${escapeHtml(r.name)}</option>`).join('')}</select></label><label>Foto<input type="file" id="publicationPhoto" accept="image/jpeg,image/png,image/webp"><small>Una imagen · JPEG, PNG o WebP · máximo 2 MB</small></label><div id="photoPreview">${photoUrl(composerPhoto)?`<img class="photo-preview" src="${photoUrl(composerPhoto)}" alt="Vista previa">`:''}</div>${action('remove-photo','Quitar foto','','small ghost')}<p class="form-error" role="alert"></p><div class="actions"><button class="primary" type="submit">${t(post?'Guardar':'Publicar')}</button>${post?action('delete-post','Eliminar',`data-id="${post.id}"`,'danger'):''}</div></form>`);
+}
+async function readPhoto(file) {
+  if(!file)return;
+  if(file.size>2097152||!['image/jpeg','image/png','image/webp'].includes(file.type))throw new Error('Elige una imagen JPEG, PNG o WebP de hasta 2 MB');
+  return new Promise((resolve,reject)=>{const reader=new FileReader();reader.onload=()=>resolve(String(reader.result).split(',')[1]);reader.onerror=()=>reject(new Error('No se pudo leer la imagen'));reader.readAsDataURL(file);});
+}
+async function openComments(id) {
+  const post=await api(`/publications/${id}`);currentPost=post;
+  openDialog(`<span class="eyebrow">CONVERSACIONES EN RUTA</span><h2 data-user-text>${escapeHtml(post.title)}</h2><div id="commentItems"></div><form id="commentForm" class="comment-form"><input name="content" maxlength="2000" placeholder="Escribe un comentario…" required aria-label="Comentario"><button type="submit" class="primary" aria-label="Enviar">${icon('arrow')}</button></form><p id="commentError" class="form-error" role="alert"></p>`);
+  await loadComments(0);
+}
+async function loadComments(page) {
+  const id=currentPost.id;
+  const data=await api(`/publications/${id}/comments?page=${page}&size=15&sort=createdAt,desc`);
+  const target=$('#commentItems');if(!target||currentPost.id!==id)return;if(!page)target.innerHTML='';
+  target.insertAdjacentHTML('beforeend',data.content.length?data.content.map(c=>`<article class="comment"><a class="avatar" href="#perfil/${encodeURIComponent(c.authorUsername)}" data-action="close-dialog">${escapeHtml(c.authorUsername.charAt(0))}</a><div class="content"><a href="#perfil/${encodeURIComponent(c.authorUsername)}" data-action="close-dialog"><b data-user-text>@${escapeHtml(c.authorUsername)}</b></a><p data-user-text>${escapeHtml(c.content)}</p><small>${date(c.createdAt)}</small><div class="actions">${own(c.authorUsername)?action('edit-comment','Editar',`data-id="${c.id}"`,'small ghost'):''}${own(c.authorUsername)||own(currentPost.authorUsername)?action('delete-comment','Eliminar',`data-id="${c.id}"`,'small danger'):''}</div></div></article>`).join(''):'<p class="muted">Aún no hay comentarios. Abre la conversación.</p>');
+  addMore(data,target,'comments');translate(dialog);
+}
+async function bikeEditor(id=null) {
+  const bike=id?await api(`/motorbikes/${id}`):{};
+  bikePhoto=bike.photo||null;
+  openDialog(`<h2>${t(id?'Editar moto':'Añadir moto')}</h2><form id="bikeForm" data-id="${id||''}"><label>Marca<input name="brand" required maxlength="100" value="${escapeHtml(bike.brand||'')}"></label><label>Modelo<input name="model" required maxlength="100" value="${escapeHtml(bike.model||'')}"></label><label>Año<input name="year" type="number" min="1885" max="${new Date().getFullYear()+1}" required value="${bike.year||new Date().getFullYear()}"></label><div class="form-grid"><label>Cilindrada (cc)<input name="displacementCc" type="number" min="1" step="1" value="${bike.displacementCc??''}" placeholder="Opcional"></label><label>Potencia (CV)<input name="powerCv" type="number" min="0.01" step="any" value="${bike.powerCv??''}" placeholder="Opcional"></label><label>Peso (kg)<input name="weightKg" type="number" min="0.01" step="any" value="${bike.weightKg??''}" placeholder="Opcional"></label><label>Categoría<input name="category" maxlength="80" list="bikeCategories" value="${escapeHtml(bike.category||'')}" placeholder="Trail, naked, turismo…"><datalist id="bikeCategories">${['Naked','Trail','Deportiva','Turismo','Custom','Scooter','Enduro','Eléctrica','Otra'].map(c=>`<option value="${c}"></option>`).join('')}</datalist></label></div><label>Descripción<textarea name="description" maxlength="2000" placeholder="Cuéntanos algo sobre tu moto…">${escapeHtml(bike.description||'')}</textarea></label><label>Foto<input type="file" id="bikePhoto" accept="image/jpeg,image/png,image/webp"><small>Una imagen · JPEG, PNG o WebP · máximo 2 MB</small></label><div id="bikePhotoPreview">${photoUrl(bikePhoto)?`<img class="photo-preview" src="${photoUrl(bikePhoto)}" alt="Vista previa">`:''}</div>${action('remove-bike-photo','Quitar foto','','small ghost')}<p class="form-error" role="alert"></p><div class="actions"><button class="primary" type="submit">${t('Guardar')}</button>${id?action('delete-bike','Eliminar',`data-id="${id}"`,'danger'):''}</div></form>`);
+}
+function newDraft() { return {routeId:null,name:'',description:'',privateRoute:false,waypoints:[],options:{...defaultOptions},mode:'point',targetKm:100,bearing:0}; }
+function draftKey(){return `motorhome_draft_${session?.id||'guest'}`;}
+function persistDraft() { if(session)sessionStorage.setItem(draftKey(),JSON.stringify(routeDraft)); }
+function collectDraft() {
+  if(!$('#routeName'))return;
+  routeDraft.name=$('#routeName').value;routeDraft.description=$('#routeDescription').value;
+  routeDraft.privateRoute=$('#routePrivate').value==='true';
+  for(const key of Object.keys(defaultOptions))if($('#'+key))routeDraft.options[key]=Number($('#'+key).value);
+  persistDraft();
+}
+function markDirty() {
+  routeDirty=true;collectDraft();
+  if(lineLayer){currentMap?.removeLayer(lineLayer);lineLayer=null;}
+  if($('#mapSummary'))$('#mapSummary').classList.add('hidden');
+  if($('#routeStatus'))$('#routeStatus').textContent='Cambios sin guardar';
+}
+async function renderPlanner(id,view) {
+  if(currentMap){currentMap.remove();currentMap=null;} mapLayers=[];poiLayer=null;lineLayer=null;
+  let response=null;
+  if(id){
+    const detail=await api(`/routes/${id}/detail`);if(view!==currentView)return;
+    if(!own(detail.route.ownerUsername))throw new Error('Solo el propietario puede editar esta ruta');
+    response=detail.route;
+    routeDraft={...newDraft(),routeId:id,name:response.name,description:response.description||'',privateRoute:response.privateRoute,
+      options:Object.fromEntries(Object.keys(defaultOptions).map(key=>[key,response[key]??defaultOptions[key]])),
+      waypoints:detail.waypoints.map(p=>({lat:p.latitude,lng:p.longitude,placeId:p.placeId,name:p.name||'',description:p.description,type:p.type||'PASS_THROUGH',stop:p.type!=='PASS_THROUGH'}))};
+  }else{
+    try{routeDraft=JSON.parse(sessionStorage.getItem(draftKey())||'null')||newDraft();}catch{routeDraft=newDraft();}
   }
+  routeDirty=false;
+  main.innerHTML=pageHeader(id?'Editar ruta':'Crear ruta','Tu próxima escapada empieza aquí.',`${action('toggle-panel','Detalles','','mobile-panel-toggle')}${action('new-draft','Nueva ruta','','ghost')}`)+`<section class="planner"><div class="planner-panel" id="plannerPanel">
+    <label>Nombre de la ruta<input id="routeName" maxlength="255" required value="${escapeHtml(routeDraft.name)}" placeholder="El nombre de tu próxima historia"></label>
+    <div class="form-grid"><label>Privacidad<select id="routePrivate"><option value="false" ${!routeDraft.privateRoute?'selected':''}>${t('Pública')}</option><option value="true" ${routeDraft.privateRoute?'selected':''}>${t('Privada')}</option></select></label><label>Recorrido<select id="routeMode"><option value="point">${t('Entre dos puntos')}</option><option value="circular" ${routeDraft.mode==='circular'?'selected':''}>${t('Circular')}</option></select></label></div>
+    <label>Descripción<textarea id="routeDescription" maxlength="2000" rows="2" placeholder="¿Qué hace especial este camino?">${escapeHtml(routeDraft.description)}</textarea></label>
+    <details id="circularOptions" ${routeDraft.mode==='circular'?'open':''}><summary>Propuesta circular</summary><label>Kilómetros aproximados<input id="targetKm" type="number" min="10" max="1000" value="${routeDraft.targetKm||100}"></label><label>Dirección de salida<select id="bearing"><option value="0">Norte</option><option value="90">Este</option><option value="180">Sur</option><option value="270">Oeste</option></select></label>${action('generate-loop','Generar propuesta','','wide')}<p class="planner-note">Selecciona primero la salida. Se proponen puntos editables; los kilómetros reales dependen de las carreteras disponibles.</p></details>
+    <h2>Puntos de la ruta <span class="muted" id="pointCount"></span></h2>
+    <form id="addressSearch" class="search-form"><input name="q" placeholder="Buscar una dirección" minlength="3" maxlength="200" required aria-label="Buscar una dirección"><button type="submit" aria-label="Buscar">${icon('search')}</button></form><div id="addressResults" class="search-results"></div><small class="muted">Direcciones: Photon · © OpenStreetMap</small>
+    <div id="waypointList" class="waypoint-list"></div><p class="planner-note">Pulsa en el mapa o añade un lugar. Arrastra los marcadores para ajustar el recorrido y usa las flechas para ordenar los puntos.</p>
+    <label class="check"><input type="checkbox" id="showPublic" checked>Mostrar puntos públicos</label><label class="check"><input type="checkbox" id="showOwn" checked>Mostrar mis lugares</label>${action('save-map-place','Guardar lugar del mapa','','small ghost')}
+    <details open><summary>Preferencias de ruta</summary><label>Estilo<select id="routePreset"><option value="custom">Personalizado</option><option value="escape">Escapada · curvas y carreteras secundarias</option><option value="direct">Directo · menos desvíos</option><option value="adventure">Aventura · permite pistas</option></select></label>
+    ${rangeControl('useHighways','Autopistas',0,1,.1)}${rangeControl('useCurvature','Curvas',.5,1,.1)}${rangeControl('useTolls','Peajes',0,1,.1)}<p class="planner-note">En autopistas y peajes, 0 intenta evitarlos y 1 los favorece. En curvas, 0,5 es neutro y 1 aumenta la preferencia por carreteras rurales sinuosas.</p></details>
+    <details><summary>Ajustes avanzados</summary>${rangeControl('useLivingStreets','Zonas residenciales',0,1,.1)}${rangeControl('useTrails','Superficies difíciles',0,1,.1)}${rangeControl('useTracks','Pistas y caminos',0,1,.1)}${rangeControl('useFerry','Ferris',0,1,.1)}<label>Velocidad de referencia<select id="topSpeed">${[...new Set([50,70,90,110,130,140,routeDraft.options.topSpeed])].sort((a,b)=>a-b).map(n=>`<option value="${n}" ${routeDraft.options.topSpeed===n?'selected':''}>${n} km/h</option>`).join('')}</select></label><p class="planner-note">La velocidad de referencia penaliza vías más rápidas; no filtra un límite legal exacto. Evitar zonas residenciales no equivale a excluir todas las ciudades. El estado del firme depende de los datos de OpenStreetMap. Las preferencias de curvas requieren una versión de Valhalla compatible.</p></details>
+    <div class="planner-footer"><span class="planner-note" id="routeStatus">${routeDraft.routeId?'Ruta guardada · #'+routeDraft.routeId:'Borrador en este navegador'}</span>${action('save-route','Guardar ruta','','wide ghost')}${action('calculate-route','Guardar y calcular','','wide primary')}<a id="savedRouteLink" class="muted small" ${routeDraft.routeId?`href="#ruta/${routeDraft.routeId}"`:'hidden'}>${t('Ver ruta')} ↗</a></div>
+    </div><div class="planner-map-wrap"><div id="routeMap" class="map-canvas" aria-label="Mapa de creación de rutas"></div><div class="map-caption"><span class="tag">${icon('route')} ORIGEN · PARADAS · DESTINO</span><span class="tag" id="mapMode">MOTO</span></div><div class="map-summary hidden" id="mapSummary"></div></div></section>`;
+  if($('#bearing'))$('#bearing').value=String(routeDraft.bearing||0);
+  initMap('routeMap');if(!currentMap)return;
+  currentMap.on('click',event=>addPoint({lat:event.latlng.lat,lng:event.latlng.lng,name:'',type:'PASS_THROUGH'}));
+  drawWaypoints();renderWaypoints();await loadMapPlaces(view);
+  if(response?.calculated){const geometry=await api(`/routes/${id}/geometry`);if(view!==currentView)return;drawGeometry(geometry,response);}
+  if(routeDraft.waypoints.length>1)fitPoints();
 }
-
-function publicationCard(post) {
-  const photo = post.photo?.length ? `<img alt="" src="data:image/jpeg;base64,${post.photo}" style="width:100%;border-radius:14px;margin-top:10px">` : "";
-  return `<article class="feed-card" data-post="${post.id}">
-    <div class="post-head"><span class="avatar">${escapeHtml((post.authorUsername || "?").charAt(0).toUpperCase())}</span><div class="post-meta"><b>@${escapeHtml(post.authorUsername)}</b><span>· ${formatDate(post.createdAt)}</span></div></div>
-    <div class="post-content"><h2>${escapeHtml(post.title)}</h2><p>${escapeHtml(post.content)}</p>${post.routeId ? `<button class="secondary" data-open-route="${post.routeId}">Ver ruta #${post.routeId}</button>` : ""}${photo}</div>
-    <div class="post-actions"><button data-comment="${post.id}">◯ Comentar</button><button data-share="${post.id}">↗ Compartir</button></div>
-  </article>`;
+function rangeControl(key,label,min,max,step) {
+  return `<label><span class="range-label">${t(label)}<output id="${key}Value">${routeDraft.options[key]}</output></span><input id="${key}" type="range" min="${min}" max="${max}" step="${step}" value="${routeDraft.options[key]}"></label>`;
 }
-
-async function renderExplore() {
-  main.innerHTML = pageHeader("Explorar") + `<div id="exploreResults"><div class="empty-state">Cargando rutas…</div></div>`;
-  try {
-    const data = await api("/routes?page=0&size=20&sort=createdAt,desc");
-    const routes = data.content || [];
-    const root = document.querySelector("#exploreResults");
-    if (!routes.length) root.innerHTML = `<div class="empty-state"><div class="empty-icon">🗺️</div><h2>No hay rutas todavía</h2><p>Crea la primera ruta de la comunidad.</p></div>`;
-    else root.innerHTML = routes.map(routeCard).join("");
-  } catch (error) { document.querySelector("#exploreResults").innerHTML = `<div class="empty-state"><p>${escapeHtml(error.message)}</p></div>`; }
+function initMap(id) {
+  const target=$('#'+id);if(!window.L){target.innerHTML=empty('No se pudo cargar el mapa.','Comprueba tu conexión y recarga la página.');return;}
+  currentMap=L.map(id,{zoomControl:true}).setView([42.65,-7.95],8);
+  L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:19,attribution:'© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>'}).addTo(currentMap);
+  setTimeout(()=>currentMap?.invalidateSize(),80);
 }
-
-function routeCard(route) {
-  return `<article class="feed-card"><div class="post-head"><span class="avatar">@</span><div class="post-meta"><b>${escapeHtml(route.name)}</b><span>· @${escapeHtml(route.ownerUsername)}</span></div></div><div class="post-content"><p>${escapeHtml(route.description || "Ruta sin descripción")}</p><p>${route.distanceKm ? `${route.distanceKm.toFixed(1)} km` : "Sin calcular"} · ${route.durationSeconds ? formatDuration(route.durationSeconds) : "Pendiente"}</p><button class="secondary" data-open-route="${route.id}">Abrir ruta</button></div></article>`;
+function addPoint(point) {
+  if(editorBusy)return;
+  if(routeDraft.waypoints.length>=500)return toast('Máximo 500 puntos por ruta');
+  routeDraft.waypoints.push({...point,stop:point.type!=='PASS_THROUGH'});markDirty();drawWaypoints();renderWaypoints();
 }
-
-async function renderProfile() {
-  if (!requireAuth()) { main.innerHTML = pageHeader("Perfil") + `<div class="empty-state"><div class="empty-icon">◉</div><h2>Accede a tu perfil</h2><button class="primary" id="openLogin">Iniciar sesión</button></div>`; return; }
-  main.innerHTML = pageHeader("Perfil") + `<section class="profile-hero"><div class="profile-cover"></div><div class="profile-info"><span class="avatar">${escapeHtml((session?.name || session?.id || "U").charAt(0).toUpperCase())}</span><div class="profile-name"><h2>${escapeHtml(session?.name || session?.id || "Usuario")}</h2><p>@${escapeHtml(session?.id || "usuario")}</p></div><div class="profile-actions"><button class="secondary" id="editProfile">Editar perfil</button></div></div></section><div class="profile-tabs"><button class="active" data-profile-tab="routes">Rutas</button><button data-profile-tab="posts">Publicaciones</button><button data-profile-tab="garage">Moto</button></div><div id="profileContent"><div class="empty-state">Cargando…</div></div>`;
-  loadProfileRoutes();
-}
-
-async function loadProfileRoutes() {
-  const root = document.querySelector("#profileContent");
-  try {
-    const [routes, publications, bikes] = await Promise.all([
-      api("/routes?page=0&size=50&sort=createdAt,desc"),
-      api("/publications?page=0&size=50&sort=createdAt,desc"),
-      api("/motorbikes?page=0&size=50&sort=id,desc")
-    ]);
-    window.profileRoutes = (routes.content || []).filter(r => r.ownerUsername === session?.id);
-    window.profilePosts = (publications.content || []).filter(p => p.authorUsername === session?.id);
-    window.profileBikes = (bikes.content || []).filter(b => b.ownerUsername === session?.id);
-    showProfileTab("routes");
-  } catch (error) { root.innerHTML = `<div class="empty-state"><p>${escapeHtml(error.message)}</p></div>`; }
-}
-
-function showProfileTab(tab) {
-  document.querySelectorAll("[data-profile-tab]").forEach(b => b.classList.toggle("active", b.dataset.profileTab === tab));
-  const root = document.querySelector("#profileContent");
-  if (tab === "routes") root.innerHTML = window.profileRoutes?.length ? window.profileRoutes.map(routeCard).join("") : `<div class="empty-state"><p>Aún no has creado rutas.</p><button class="primary" data-go="crear">Crear ruta</button></div>`;
-  if (tab === "posts") root.innerHTML = window.profilePosts?.length ? window.profilePosts.map(publicationCard).join("") : `<div class="empty-state"><p>Aún no has publicado nada.</p></div>`;
-  if (tab === "garage") root.innerHTML = window.profileBikes?.length ? window.profileBikes.map(b => `<article class="feed-card"><h2>🏍️ ${escapeHtml(b.brand)} ${escapeHtml(b.model)}</h2><p>${b.year}</p></article>`).join("") : `<div class="empty-state"><p>No tienes motos en el garaje.</p><button class="primary" id="addBike">Añadir moto</button></div>`;
-}
-
-async function renderCreate() {
-  if (!requireAuth()) { main.innerHTML = pageHeader("Crear ruta") + `<div class="empty-state"><div class="empty-icon">＋</div><h2>Inicia sesión para crear una ruta</h2></div>`; return; }
-  main.innerHTML = `${pageHeader("Crear ruta")}<section class="route-form"><div class="route-form-grid"><label>Nombre de la ruta<input id="routeName" placeholder="Costa da Morte"></label><label>Privacidad<select id="routePrivate"><option value="false">Pública</option><option value="true">Privada</option></select></label><label class="span-two">Descripción<textarea id="routeDescription" placeholder="Cuenta qué hace especial a esta ruta"></textarea></label></div><div id="routeMap" class="map-editor"></div><div class="waypoint-list" id="waypointList"><div class="empty-state">Haz clic en el mapa para añadir puntos.</div></div><div style="display:flex;justify-content:flex-end;gap:8px;margin-top:12px"><button class="secondary" id="clearDraft">Limpiar</button><button class="primary" id="createRoute">Crear y calcular ruta</button></div></section>`;
-  routeDraft = { routeId: null, waypoints: [] };
-  initDraftMap();
-}
-
-function initDraftMap() {
-  if (!window.L) return;
-  const map = L.map("routeMap").setView([42.75, -8.0], 7);
-  L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", { attribution: "&copy; OpenStreetMap contributors", maxZoom: 19 }).addTo(map);
-  window.draftMap = map; window.draftMarkers = [];
-  map.on("click", event => {
-    routeDraft.waypoints.push({ lat: event.latlng.lat, lng: event.latlng.lng });
-    const marker = L.marker(event.latlng).addTo(map).bindPopup(`Punto ${routeDraft.waypoints.length}`).openPopup();
-    window.draftMarkers.push(marker);
-    renderWaypoints();
+function drawWaypoints() {
+  if(!currentMap)return;
+  mapLayers.forEach(layer=>currentMap.removeLayer(layer));mapLayers=[];
+  routeDraft.waypoints.forEach((point,index)=>{
+    const marker=L.marker([point.lat,point.lng],{draggable:true,icon:L.divIcon({className:'map-pin',html:String(index+1),iconSize:[28,28]})}).addTo(currentMap);
+    marker.bindTooltip(escapeHtml(point.name||pointLabel(index)),{direction:'top'});
+    marker.on('dragend',event=>{const value=event.target.getLatLng();point.lat=value.lat;point.lng=value.lng;point.placeId=null;point.type=point.stop?'PRIVATE_POI':'PASS_THROUGH';markDirty();renderWaypoints();});
+    mapLayers.push(marker);
   });
-  setTimeout(() => map.invalidateSize(), 100);
 }
-
+function pointLabel(index){return t(index===0?'Origen':index===routeDraft.waypoints.length-1?'Destino':'Parada')+(index>0&&index<routeDraft.waypoints.length-1?' '+index:'');}
 function renderWaypoints() {
-  const list = document.querySelector("#waypointList");
-  if (!routeDraft.waypoints.length) { list.innerHTML = `<div class="empty-state">Haz clic en el mapa para añadir puntos.</div>`; return; }
-  list.innerHTML = routeDraft.waypoints.map((p, i) => `<div class="waypoint-row"><span>${i + 1}</span><div><b>Punto ${i + 1}</b><small>${p.lat.toFixed(5)}, ${p.lng.toFixed(5)}</small></div><button class="danger" data-remove-point="${i}">Eliminar</button></div>`).join("");
+  const target=$('#waypointList');if(!target)return;
+  $('#pointCount').textContent=`(${routeDraft.waypoints.length})`;
+  target.innerHTML=routeDraft.waypoints.length?routeDraft.waypoints.map((point,index)=>`<div class="waypoint"><span class="number">${index+1}</span><div class="point-text"><b>${pointLabel(index)}</b><input aria-label="Nombre del punto ${index+1}" data-point-name="${index}" maxlength="255" value="${escapeHtml(point.name||'')}" ${point.type==='PUBLIC_POI'?'disabled':''} placeholder="Nombre opcional"><small>${point.lat.toFixed(5)}, ${point.lng.toFixed(5)}</small>${index>0&&index<routeDraft.waypoints.length-1?`<label class="check"><input type="checkbox" data-stop="${index}" ${point.stop?'checked':''} ${point.type==='PUBLIC_POI'?'disabled':''}> Parada</label>`:''}</div><div class="waypoint-actions"><button data-action="move-point" data-index="${index}" data-step="-1" aria-label="Subir punto" ${index===0?'disabled':''}>↑</button><button data-action="move-point" data-index="${index}" data-step="1" aria-label="Bajar punto" ${index===routeDraft.waypoints.length-1?'disabled':''}>↓</button><button data-action="remove-point" data-index="${index}" aria-label="Eliminar punto">×</button></div></div>`).join(''):'<p class="planner-note">Elige el origen en el mapa o busca una dirección.</p>';
+  translate(target);
 }
-
-async function createRouteDraft() {
-  const name = document.querySelector("#routeName")?.value.trim();
-  const description = document.querySelector("#routeDescription")?.value.trim();
-  const privateRoute = document.querySelector("#routePrivate")?.value === "true";
-  if (!name) return toast("Escribe un nombre para la ruta");
-  if (routeDraft.waypoints.length < 2) return toast("Añade al menos dos puntos en el mapa");
+function fitPoints(){if(currentMap&&routeDraft.waypoints.length)currentMap.fitBounds(routeDraft.waypoints.map(p=>[p.lat,p.lng]),{padding:[35,35],maxZoom:13});}
+function drawGeometry(geometry,route) {
+  if(!currentMap)return;if(lineLayer)currentMap.removeLayer(lineLayer);
+  lineLayer=L.geoJSON(geometry,{style:{color:colors[preferences.color]||colors.blue,weight:5,opacity:.9}}).addTo(currentMap);
+  currentMap.fitBounds(lineLayer.getBounds(),{padding:[35,35]});
+  if($('#mapSummary')){$('#mapSummary').classList.remove('hidden');$('#mapSummary').innerHTML=`<div><small>DISTANCIA</small><strong>${distance(route.distanceKm)}</strong></div><div><small>TIEMPO ESTIMADO</small><strong>${duration(route.durationSeconds)}</strong></div><span class="tag">${t('Calculada')}</span>`;}
+}
+async function loadMapPlaces(view=currentView) {
   try {
-    const route = await api("/routes", { method: "POST", body: JSON.stringify({ name, description, privateRoute, useHighways: 0.5, useTolls: 0.5, useTrails: 0 }) });
-    routeDraft.routeId = route.id;
-    for (let i = 0; i < routeDraft.waypoints.length; i++) {
-      const p = routeDraft.waypoints[i];
-      const place = await api("/places", { method: "POST", body: JSON.stringify({ latitude: p.lat, longitude: p.lng, type: "PASS_THROUGH", name: `Punto ${i + 1}`, description: null }) });
-      await api(`/routes/${route.id}/waypoints`, { method: "POST", body: JSON.stringify({ placeId: place.id, position: i }) });
+    currentPlaces=[];let page=0,more=true;
+    // Paginación explícita: hasta 500 lugares visibles para no saturar el mapa.
+    while(more&&currentPlaces.length<500){const data=await api(`/places?size=100&page=${page}&sort=id,desc`);if(view!==currentView)return;currentPlaces.push(...data.content);more=(data.page?.totalPages||data.totalPages||1)>++page;}
+    drawMapPlaces();
+    if(currentPlaces.length>=500)toast('Se muestran los 500 lugares más recientes');
+  }catch(e){toast('No se pudieron cargar los lugares: '+e.message);}
+}
+function drawMapPlaces() {
+  if(!currentMap)return;if(poiLayer)currentMap.removeLayer(poiLayer);poiLayer=L.layerGroup().addTo(currentMap);
+  const publicVisible=$('#showPublic')?.checked??true,ownVisible=$('#showOwn')?.checked??true;
+  currentPlaces.filter(place=>place.type==='PUBLIC_POI'?publicVisible:ownVisible).forEach(place=>{
+    const marker=L.marker([place.latitude,place.longitude],{placeId:place.id,icon:L.divIcon({className:'poi-pin',html:place.type==='PUBLIC_POI'?'◇':'•',iconSize:[26,26]})}).addTo(poiLayer);
+    const content=document.createElement('div');content.innerHTML=`<b>${escapeHtml(place.name||'Lugar sin nombre')}</b><p>${escapeHtml(place.description||'')}</p><small>${escapeHtml(placeType(place.type))}</small><br><small>${place.latitude.toFixed(5)}, ${place.longitude.toFixed(5)}</small>`;
+    if($('#plannerPanel')){const button=document.createElement('button');button.textContent='Añadir a la ruta';button.addEventListener('click',()=>{addPoint({lat:place.latitude,lng:place.longitude,placeId:place.id,name:place.name||'',type:place.type});currentMap.closePopup();});content.append(button);}
+    if($('#placesMap') && place.type!=='PUBLIC_POI') {
+      const edit=document.createElement('button');
+      edit.type='button'; edit.textContent=t('Editar lugar');
+      edit.addEventListener('click',async()=>{
+        edit.disabled=true;
+        try { await placeEditor(place.id); }
+        catch(error) { toast(error.message); }
+        finally { edit.disabled=false; }
+      });
+      content.append(edit);
     }
-    const calculated = await api(`/routes/${route.id}/calculate`, { method: "POST" });
-    toast(`Ruta creada${calculated.distanceKm ? `: ${calculated.distanceKm.toFixed(1)} km` : ""}`);
-    await openRoute(route.id);
-  } catch (error) { toast(error.message); }
+    marker.bindPopup(content);
+  });
 }
-
-async function openRoute(id) {
-  currentRouteId = id;
+function destination(origin,km,bearing) {
+  const a=km/6371,b=bearing*Math.PI/180,lat=origin.lat*Math.PI/180,lon=origin.lng*Math.PI/180;
+  const phi=Math.asin(Math.sin(lat)*Math.cos(a)+Math.cos(lat)*Math.sin(a)*Math.cos(b));
+  const lambda=lon+Math.atan2(Math.sin(b)*Math.sin(a)*Math.cos(lat),Math.cos(a)-Math.sin(lat)*Math.sin(phi));
+  return {lat:phi*180/Math.PI,lng:((lambda*180/Math.PI+540)%360)-180,name:'',type:'PASS_THROUGH',stop:false};
+}
+function generateLoop() {
+  if(!routeDraft.waypoints.length)return toast('Selecciona primero un punto de salida');
+  const km=Number($('#targetKm').value),heading=Number($('#bearing').value);
+  if(km<10||km>1000)return toast('Indica una distancia entre 10 y 1000 km');
+  if(routeDraft.waypoints.length>1&&!confirm('¿Sustituir los puntos actuales por una propuesta circular?'))return;
+  const start={...routeDraft.waypoints[0]};routeDraft.targetKm=km;routeDraft.bearing=heading;
+  routeDraft.waypoints=[start,destination(start,km/3,heading-30),destination(start,km/3,heading+30),{...start}];
+  markDirty();drawWaypoints();renderWaypoints();fitPoints();toast('Propuesta editable. Calcula para conocer la distancia real por carretera.');
+}
+async function saveRoute(calculate) {
+  if(editorBusy)return;collectDraft();
+  if(!routeDraft.name.trim())return toast('Escribe un nombre para la ruta');
+  if(routeDraft.waypoints.length<2)return toast('Añade origen y destino');
+  if(routeDraft.mode==='circular'){
+    const first=routeDraft.waypoints[0],last=routeDraft.waypoints.at(-1);
+    if(Math.abs(first.lat-last.lat)+Math.abs(first.lng-last.lng)>.00001)routeDraft.waypoints.push({...first});
+  }
+  editorBusy=true;$('#plannerPanel').querySelectorAll('button,input,select,textarea').forEach(el=>el.disabled=true);
+  let saved=false;
   try {
-    const detail = await api(`/routes/${id}/detail`);
-    main.innerHTML = `${pageHeader(detail.route.name)}<div class="route-form"><p>${escapeHtml(detail.route.description || "Sin descripción")}</p><p>${detail.route.distanceKm ? `${detail.route.distanceKm.toFixed(1)} km · ${formatDuration(detail.route.durationSeconds)}` : "Ruta todavía sin calcular"}</p><div id="detailMap" class="map-editor"></div><div class="waypoint-list">${detail.waypoints.map((w, i) => `<div class="waypoint-row"><span>${i + 1}</span><div><b>${escapeHtml(w.name || `Punto ${i + 1}`)}</b><small>${w.latitude.toFixed(5)}, ${w.longitude.toFixed(5)}</small></div></div>`).join("")}</div><div style="display:flex;gap:8px"><button class="primary" id="recalculateRoute">Calcular de nuevo</button><button class="secondary" data-go="crear">Nueva ruta</button></div></div>`;
-    const map = L.map("detailMap").setView([detail.waypoints[0]?.latitude || 42.75, detail.waypoints[0]?.longitude || -8], 7);
-    L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", { attribution: "&copy; OpenStreetMap contributors", maxZoom: 19 }).addTo(map);
-    const markers = detail.waypoints.map((w, i) => L.marker([w.latitude, w.longitude]).bindPopup(`${i + 1}. ${w.name || "Punto"}`).addTo(map));
-    if (detail.waypoints.length) map.fitBounds(markers.map(m => m.getLatLng()), { padding: [30, 30] });
-    if (detail.route.calculated) {
-      const geometry = await api(`/routes/${id}/geometry`).catch(() => null);
-      if (geometry?.coordinates?.length) {
-        const line = L.geoJSON({ type: "LineString", coordinates: geometry.coordinates }, { coordsToLatLng: c => L.latLng(c[1], c[0]), style: { color: "#ff6b35", weight: 5 } }).addTo(map);
-        map.fitBounds(line.getBounds(), { padding: [30, 30] });
+    const payload={name:routeDraft.name.trim(),description:routeDraft.description,privateRoute:routeDraft.privateRoute,...routeDraft.options};
+    const response=await api(routeDraft.routeId?`/routes/${routeDraft.routeId}`:'/routes',{method:routeDraft.routeId?'PUT':'POST',body:JSON.stringify(payload)});
+    routeDraft.routeId=response.id;persistDraft();
+    const ids=[];
+    for(const point of routeDraft.waypoints){
+      if(!point.placeId){const place=await api('/places',{method:'POST',body:JSON.stringify({latitude:point.lat,longitude:point.lng,type:point.stop?'PRIVATE_POI':'PASS_THROUGH',name:point.name||null,description:null})});point.placeId=place.id;persistDraft();}
+      if(point.labelDirty && point.type!=='PUBLIC_POI') {
+        await api(`/places/${point.placeId}`,{method:'PUT',body:JSON.stringify({latitude:point.lat,longitude:point.lng,type:point.stop?'PRIVATE_POI':'PASS_THROUGH',name:point.name||null,description:point.description||null})});
+        point.labelDirty=false;
       }
+      ids.push(point.placeId);
     }
-  } catch (error) { toast(error.message); }
+    await api(`/routes/${response.id}/waypoints`,{method:'PUT',body:JSON.stringify({placeIds:ids})});saved=true;routeDirty=false;
+    $('#routeStatus').textContent='Ruta guardada · #'+response.id;$('#savedRouteLink').hidden=false;$('#savedRouteLink').href='#ruta/'+response.id;
+    persistDraft();renderWaypoints();drawWaypoints();
+    if(calculate){const result=await api(`/routes/${response.id}/calculate`,{method:'POST'});drawGeometry(await api(`/routes/${response.id}/geometry`),result);toast('Ruta guardada y calculada');}
+    else toast('Ruta guardada. Puedes calcularla más tarde.');
+  }catch(e){toast((saved?'Ruta guardada. El cálculo falló: ':routeDraft.routeId?'Ruta #'+routeDraft.routeId+' pendiente de completar: ':'')+e.message);}
+  finally{editorBusy=false;$('#plannerPanel')?.querySelectorAll('button,input,select,textarea').forEach(el=>el.disabled=false);renderWaypoints();}
 }
-
-async function createPublication() {
-  if (!requireAuth()) return;
-  const text = document.querySelector("#quickComposer textarea")?.value.trim();
-  if (!text) return toast("Escribe el contenido de la publicación");
-  try {
-    await api("/publications", { method: "POST", body: JSON.stringify({ routeId: null, title: "Nueva publicación", content: text, photo: null }) });
-    document.querySelector("#quickComposer textarea").value = "";
-    toast("Publicación creada"); loadFeed();
-  } catch (error) { toast(error.message); }
+async function renderRoute(id,view) {
+  if(currentMap){currentMap.remove();currentMap=null;} lineLayer=null;poiLayer=null;mapLayers=[];
+  const detail=await api(`/routes/${id}/detail`);if(view!==currentView)return;const route=detail.route;
+  main.innerHTML=pageHeader(route.name,`@${route.ownerUsername}`,`<a class="button" href="#explorar">${t('Atrás')}</a>${own(route.ownerUsername)?`<a class="primary button" href="#editar/${id}">${t('Editar ruta')}</a>`:''}`)+`<span class="tag">${route.privateRoute?t('Privada'):t('Pública')}</span><div class="stat-row"><div><strong>${distance(route.distanceKm)}</strong><small>Distancia calculada</small></div><div><strong>${duration(route.durationSeconds)}</strong><small>Tiempo estimado</small></div><div><strong>${detail.waypoints.length}</strong><small>Puntos de la ruta</small></div></div><p class="muted break-word" data-user-text>${escapeHtml(route.description||'')}</p><div id="detailMap" class="detail-map"></div><div class="detail-grid"><section><h2>Puntos de la ruta</h2>${detail.waypoints.map((p,i)=>`<div class="waypoint"><span class="number">${i+1}</span><div><b data-user-text>${escapeHtml(p.name||'Punto '+(i+1))}</b><small>${p.latitude.toFixed(5)}, ${p.longitude.toFixed(5)}</small></div></div>`).join('')}<h2 style="margin-top:30px">Publicaciones de esta ruta</h2><div id="routePublications"></div></section><aside class="card"><span class="eyebrow">A TU MANERA</span><h2>Preferencias</h2><p class="muted">Autopistas: ${route.useHighways}<br>Peajes: ${route.useTolls}<br>Curvas: ${route.useCurvature}<br>Velocidad de referencia: ${route.topSpeed} km/h</p>${own(route.ownerUsername)&&!route.privateRoute?action('publish-route','Crear publicación',`data-id="${id}"`,'primary wide'):''}${own(route.ownerUsername)?`<div class="actions" style="margin-top:16px">${action('recalculate','Recalcular',`data-id="${id}"`)}${action('delete-route','Eliminar',`data-id="${id}"`,'danger')}</div>`:''}</aside></div>`;
+  initMap('detailMap');
+  if(currentMap){detail.waypoints.forEach((p,i)=>L.marker([p.latitude,p.longitude],{icon:L.divIcon({className:'map-pin',html:String(i+1)})}).addTo(currentMap).bindTooltip(escapeHtml(p.name||'Punto '+(i+1))));if(detail.waypoints.length)currentMap.fitBounds(detail.waypoints.map(p=>[p.latitude,p.longitude]),{padding:[30,30],maxZoom:13});}
+  if(route.calculated){try{const geometry=await api(`/routes/${id}/geometry`);if(view===currentView)drawGeometry(geometry,route);}catch(e){toast(e.message);}}
+  const publications=await api(`/routes/${id}/publications?size=12&sort=id,desc`);if(view!==currentView)return;
+  $('#routePublications').innerHTML=publications.content.length?publications.content.map(postCard).join(''):'<p class="muted">Todavía no hay publicaciones vinculadas.</p>';
+  if((publications.page?.totalPages||1)>1)$('#routePublications').insertAdjacentHTML('beforeend',action('route-posts-more','Cargar más',`data-id="${id}" data-page="1"`));
 }
-
-async function openComments(postId) {
-  try {
-    const data = await api(`/publications/${postId}/comments?page=0&size=20&sort=createdAt,desc`);
-    const text = prompt("Escribe tu comentario");
-    if (!text) return;
-    await api("/comments", { method: "POST", body: JSON.stringify({ publicationId: postId, content: text }) });
-    toast("Comentario publicado");
-  } catch (error) { toast(error.message); }
+function placeType(type) { return t(type==='PUBLIC_POI'?'Punto de interés público':type==='PRIVATE_POI'?'Punto de interés privado':'Punto de paso'); }
+async function renderPlaces(view) {
+  main.innerHTML=pageHeader('Mis lugares','Tus puntos de paso y los rincones de la comunidad.',action('add-place','Añadir lugar','','primary'))+`<div class="notice">Los nombres de tus puntos de paso solo los ves tú. Los puntos de interés privados también son personales. Los puntos públicos los ve toda la comunidad y no pueden editarse ni borrarse una vez publicados.</div><div class="actions" style="margin:20px 0"><label class="check"><input type="checkbox" id="showPublic" checked>Mostrar puntos públicos</label><label class="check"><input type="checkbox" id="showOwn" checked>Mostrar mis lugares</label></div><div id="placesMap" class="detail-map"></div><p class="muted">Pulsa en el mapa para guardar un nuevo lugar.</p><div id="placeItems" class="grid"></div>`;
+  initMap('placesMap');currentMap?.on('click',e=>placeEditor(null,e.latlng));
+  await loadPlaces(0,view);await loadMapPlaces(view);
 }
-
-async function addMotorbike() {
-  const brand = prompt("Marca"); if (!brand) return;
-  const model = prompt("Modelo"); if (!model) return;
-  const year = Number(prompt("Año"));
-  if (!year) return;
-  try { await api("/motorbikes", { method: "POST", body: JSON.stringify({ brand, model, year }) }); toast("Moto añadida"); loadProfileRoutes(); }
-  catch (error) { toast(error.message); }
+async function loadPlaces(page,view=currentView) {
+  const data=await api(`/places?page=${page}&size=12&sort=id,desc`);if(view!==currentView)return;
+  const target=$('#placeItems');if(!target)return;if(!page)target.innerHTML='';
+  target.insertAdjacentHTML('beforeend',data.content.length?data.content.map(p=>`<article class="card"><span class="tag">${placeType(p.type)}</span><h3 style="margin-top:12px" data-user-text>${escapeHtml(p.name||'Lugar sin nombre')}</h3><p class="muted break-word" data-user-text>${escapeHtml(p.description||'')}</p><p class="muted small">${p.latitude.toFixed(5)}, ${p.longitude.toFixed(5)}</p><div class="actions">${action('locate-place','Ver en mapa',`data-id="${p.id}"`,'small')}${p.type!=='PUBLIC_POI'?action('edit-place','Editar',`data-id="${p.id}"`,'small ghost'):''}</div></article>`).join(''):empty('Guarda ese lugar al que siempre vuelves.','Una carretera, tu casa o un mirador para compartir.'));
+  addMore(data,target,'places');translate(target);
 }
-
-function formatDate(value) { return value ? new Date(value).toLocaleDateString("es-ES", { day: "numeric", month: "short" }) : ""; }
-function formatDuration(seconds) { if (!seconds) return ""; const h = Math.floor(seconds / 3600), m = Math.round((seconds % 3600) / 60); return h ? `${h} h ${m} min` : `${m} min`; }
-
-async function refreshSidebarData() {
-  if (!isAuthenticated()) {
-    document.querySelector("#nearRoutes").innerHTML = `<a class="compact-item" href="#explorar"><span class="avatar">⌕</span><div>Explorar rutas<small>Descubre nuevos viajes</small></div></a>`;
-    document.querySelector("#garageSummary").innerHTML = `<a class="compact-item" href="#perfil"><span class="avatar">◉</span><div>Tu perfil<small>Inicia sesión</small></div></a>`;
-    return;
+async function placeEditor(id=null,location=null) {
+  const place=id?await api(`/places/${id}`):{latitude:location?.lat,longitude:location?.lng,type:'PRIVATE_POI'};
+  if(place.type==='PUBLIC_POI')return toast('Los puntos públicos son inmutables');
+  openDialog(`<span class="eyebrow">LUGARES QUE MERECEN UNA PARADA</span><h2>${t(id?'Editar lugar':'Añadir lugar')}</h2><form id="placeForm" data-id="${id||''}"><label>Nombre<input name="name" maxlength="255" value="${escapeHtml(place.name||'')}"></label><label>Descripción<textarea name="description" maxlength="1000">${escapeHtml(place.description||'')}</textarea></label><label>Tipo<select name="type">${['PASS_THROUGH','PRIVATE_POI','PUBLIC_POI'].map(type=>`<option value="${type}" ${place.type===type?'selected':''}>${placeType(type)}</option>`).join('')}</select></label><div class="form-grid"><label>Latitud<input name="latitude" type="number" min="-90" max="90" step="any" required value="${place.latitude??''}"></label><label>Longitud<input name="longitude" type="number" min="-180" max="180" step="any" required value="${place.longitude??''}"></label></div><p class="planner-note">Un punto público será visible para todos e inmutable. Un punto privado solo lo verás tú; si lo usas en una ruta pública, su ubicación formará parte del recorrido, pero su nombre seguirá siendo privado.</p><p class="form-error" role="alert"></p><div class="actions"><button class="primary" type="submit">${t('Guardar')}</button>${id?action('delete-place','Eliminar',`data-id="${id}"`,'danger'):''}</div></form>`);
+}
+async function profileEditor() {
+  const profile=await api('/users/me');
+  openDialog(`<h2>Editar perfil</h2><form id="profileForm"><label>Nombre<input name="name" required maxlength="120" value="${escapeHtml(profile.name)}"></label><label>Descripción<textarea name="description" maxlength="500" placeholder="Tu forma de entender la carretera">${escapeHtml(profile.description||'')}</textarea></label><p class="muted">Tu usuario es @${escapeHtml(profile.username)}. El correo y la contraseña no se muestran en tu perfil.</p><p class="form-error" role="alert"></p><button class="primary" type="submit">${t('Guardar')}</button></form>`);
+}
+function renderSettings() {
+  main.innerHTML=pageHeader('Ajustes','Haz que Motorhome se sienta tuyo.')+`<div class="settings-grid"><section class="card"><span class="eyebrow">A TU GUSTO</span><h2>Apariencia</h2><div class="setting-row"><div><b>Color de resaltado</b><p>Elige tu compañero de viaje.</p></div><div class="swatches">${Object.entries(colors).map(([name,value])=>`<button class="swatch ${name===(preferences.color||'blue')?'selected':''}" style="--swatch:${value}" data-action="color" data-color="${name}" aria-label="${t(colorNames[name])}" aria-pressed="${name===(preferences.color||'blue')}"></button>`).join('')}</div></div><div class="setting-row"><b>Tema</b><select id="themeSetting" aria-label="Tema"><option value="dark">${t('Oscuro')}</option><option value="light" ${preferences.theme==='light'?'selected':''}>${t('Claro')}</option></select></div><div class="setting-row"><b>Tamaño de texto</b><select id="fontSetting" aria-label="Tamaño de texto">${[['1','Normal'],['1.1','Grande'],['1.2','Más grande']].map(([value,label])=>`<option value="${value}" ${preferences.fontSize===value?'selected':''}>${t(label)}</option>`).join('')}</select></div><div class="setting-row"><b>Idioma</b><select id="languageSetting" aria-label="Idioma"><option value="es">Español</option><option value="gl" ${preferences.language==='gl'?'selected':''}>Galego</option></select></div><p class="planner-note">Estas preferencias se guardan en este navegador.</p></section><section class="card"><span class="eyebrow">TU ESPACIO</span><h2>Cuenta</h2><div class="settings-links">${action('edit-profile','Editar perfil')}${action('password','Cambiar contraseña')}${action('logout','Cerrar sesión','','danger')}<a class="button" href="#lugares">${t('Mis lugares')} ↗</a></div></section><p class="planner-note">Motorhome · Hecho para disfrutar del camino.<br>Seguimientos y «me gusta» se incorporarán en una próxima versión.</p></div>`;
+  translate(main);
+}
+function savePreferences(){localStorage.setItem('motorhome_preferences',JSON.stringify(preferences));applyPreferences();}
+function passwordEditor() {
+  openDialog(`<h2>Cambiar contraseña</h2><form id="passwordForm"><label>Contraseña actual<input name="currentPassword" type="password" required autocomplete="current-password"></label><label>Nueva contraseña<input name="newPassword" type="password" minlength="8" maxlength="128" required autocomplete="new-password"></label><label>Repetir contraseña<input name="confirmation" type="password" minlength="8" maxlength="128" required autocomplete="new-password"></label><p class="planner-note">Al cambiar la contraseña se cerrará tu sesión renovable. Tendrás que entrar con la nueva contraseña.</p><p class="form-error" role="alert"></p><button class="primary" type="submit">${t('Guardar')}</button></form>`);
+}
+async function removeResource(path,question,next) {
+  if(!confirm(question))return;
+  await api(path,{method:'DELETE'});dialog.close();toast('Eliminado');if(next)navigate(next);else renderPage();
+}
+async function runAction(button) {
+  const name=button.dataset.action,id=Number(button.dataset.id),index=Number(button.dataset.index);
+  if(name==='login')loginDialog.showModal();
+  else if(name==='retry')renderPage();
+  else if(name==='compose')await compose();
+  else if(name==='logout'){if(confirm('¿Cerrar sesión?'))logout();}
+  else if(name==='edit-post')await compose(await api(`/publications/${id}`));
+  else if(name==='delete-post')await removeResource(`/publications/${id}`,'¿Eliminar la publicación y todos sus comentarios?');
+  else if(name==='publish-route'){await compose();$('#publicationForm [name=routeId]').value=String(id);}
+  else if(name==='remove-photo'){composerPhoto=null;$('#photoPreview').innerHTML='';$('#publicationPhoto').value='';}
+  else if(name==='comments')await openComments(id);
+  else if(name==='share'){
+    const link=`${location.origin}/#publicacion/${id}`;
+    if(navigator.share)await navigator.share({title:'Motorhome · Publicación #'+id,url:link});
+    else{await navigator.clipboard.writeText(link);toast('Enlace copiado');}
   }
-  try {
-    const [routes, bikes] = await Promise.all([api("/routes?page=0&size=5&sort=createdAt,desc"), api("/motorbikes?page=0&size=3&sort=id,desc")]);
-    document.querySelector("#nearRoutes").innerHTML = (routes.content || []).slice(0, 4).map(r => `<a class="compact-item" data-open-route="${r.id}" href="#explorar"><span class="avatar">↗</span><div>${escapeHtml(r.name)}<small>${r.distanceKm ? r.distanceKm.toFixed(1) + " km" : "Sin calcular"}</small></div></a>`).join("") || `<div class="compact-item"><span class="avatar">＋</span><div>Sin rutas<small>Crea tu primera ruta</small></div></div>`;
-    document.querySelector("#garageSummary").innerHTML = (bikes.content || []).slice(0, 3).map(b => `<div class="compact-item"><span class="avatar">🏍</span><div>${escapeHtml(b.brand)} ${escapeHtml(b.model)}<small>${b.year}</small></div></div>`).join("") || `<div class="compact-item"><span class="avatar">＋</span><div>Garaje vacío<small>Añade tu moto</small></div></div>`;
-  } catch (_) { }
+  else if(name==='delete-comment'){if(confirm('¿Eliminar este comentario?')){await api(`/comments/${id}`,{method:'DELETE'});await loadComments(0);}}
+  else if(name==='edit-comment'){
+    const comment=await api(`/comments/${id}`);
+    openDialog(`<h2>Editar comentario</h2><form id="editCommentForm" data-id="${id}" data-publication="${comment.publicationId}"><label>Texto<textarea name="content" maxlength="2000" required>${escapeHtml(comment.content)}</textarea></label><p class="form-error" role="alert"></p><button class="primary" type="submit">Guardar</button></form>`);
+  }
+  else if(name==='close-dialog')dialog.close();
+  else if(name==='remove-bike-photo'){bikePhoto=null;$('#bikePhotoPreview').innerHTML='';$('#bikePhoto').value='';}
+  else if(name==='add-bike')await bikeEditor();
+  else if(name==='edit-bike')await bikeEditor(id);
+  else if(name==='delete-bike')await removeResource(`/motorbikes/${id}`,'¿Eliminar esta moto?','#perfil/'+encodeURIComponent(session.id)+'/motorbikes');
+  else if(name==='edit-profile')await profileEditor();
+  else if(name==='password')passwordEditor();
+  else if(name==='color'){preferences.color=button.dataset.color;savePreferences();renderSettings();}
+  else if(name==='toggle-panel'){$('#plannerPanel').classList.toggle('collapsed');setTimeout(()=>currentMap?.invalidateSize(),50);}
+  else if(name==='new-draft'){
+    if(routeDirty&&!confirm('¿Descartar los cambios sin guardar?'))return;
+    sessionStorage.removeItem(draftKey());routeDraft=newDraft();navigate('#crear');
+  }
+  else if(name==='move-point'){
+    if(editorBusy)return;const next=index+Number(button.dataset.step);if(next<0||next>=routeDraft.waypoints.length)return;
+    [routeDraft.waypoints[index],routeDraft.waypoints[next]]=[routeDraft.waypoints[next],routeDraft.waypoints[index]];markDirty();drawWaypoints();renderWaypoints();
+  }
+  else if(name==='remove-point'){if(editorBusy)return;routeDraft.waypoints.splice(index,1);markDirty();drawWaypoints();renderWaypoints();}
+  else if(name==='address-point'){const address=addressResults[index];if(address){addPoint({lat:address.latitude,lng:address.longitude,name:address.name.slice(0,255),type:'PASS_THROUGH'});currentMap?.setView([address.latitude,address.longitude],13);$('#addressResults').innerHTML='';}}
+  else if(name==='generate-loop')generateLoop();
+  else if(name==='save-route')await saveRoute(false);
+  else if(name==='calculate-route')await saveRoute(true);
+  else if(name==='recalculate'){await api(`/routes/${id}/calculate`,{method:'POST'});toast('Ruta calculada');await renderRoute(id,currentView);}
+  else if(name==='delete-route')await removeResource(`/routes/${id}`,'¿Eliminar la ruta? Sus publicaciones se conservarán sin el enlace.','#perfil/'+encodeURIComponent(session.id)+'/routes');
+  else if(name==='add-place')await placeEditor();
+  else if(name==='save-map-place'){const point=routeDraft.waypoints.at(-1);if(!point)return toast('Selecciona antes un punto en el mapa');await placeEditor(null,{lat:point.lat,lng:point.lng});}
+  else if(name==='edit-place')await placeEditor(id);
+  else if(name==='delete-place')await removeResource(`/places/${id}`,'¿Eliminar este lugar? No se podrá borrar si sigue vinculado a una ruta.');
+  else if(name==='locate-place'){
+    const place=await api(`/places/${id}`);
+    const layerCheckbox=$(place.type==='PUBLIC_POI'?'#showPublic':'#showOwn');
+    if(layerCheckbox)layerCheckbox.checked=true;
+    if(!currentPlaces.some(item=>item.id===id))currentPlaces.push(place);
+    drawMapPlaces();
+    currentMap?.setView([place.latitude,place.longitude],15);
+    poiLayer?.eachLayer(marker=>{if(marker.options.placeId===id)marker.openPopup();});
+    $('#placesMap')?.scrollIntoView({behavior:'smooth'});
+  }
+  else if(name==='route-posts-more'){
+    const page=Number(button.dataset.page),data=await api(`/routes/${id}/publications?size=12&page=${page}&sort=id,desc`);
+    button.insertAdjacentHTML('beforebegin',data.content.map(postCard).join(''));if(page+1<(data.page?.totalPages||1))button.dataset.page=String(page+1);else button.remove();
+  }
+  else if(name==='more'){
+    const page=Number(button.dataset.page),kind=button.dataset.kind;
+    if(kind==='feed')await loadFeed(page);else if(kind==='routes')await loadRoutes(page);
+    else if(kind==='people')await loadPeople(page,$('#peopleItems').dataset.query);
+    else if(kind==='profile')await loadProfile(page);else if(kind==='comments')await loadComments(page);else if(kind==='places')await loadPlaces(page);
+  }
 }
-
-document.querySelector("#loginForm").addEventListener("submit", async event => {
-  event.preventDefault();
-  const loginForm = event.currentTarget;
-  const form = new FormData(loginForm);
-  const errorElement = document.querySelector("#loginError");
-  errorElement.textContent = "";
-  try {
-    const result = await api("/auth/login", {
-      method: "POST",
-      body: JSON.stringify({ email: form.get("email"), password: form.get("password") })
-    });
-    storeSession(result);
-    if (loginDialog.open) loginDialog.close();
-    if (loginForm) loginForm.reset();
-    updateUser();
-    refreshSidebarData();
-    toast("Sesión iniciada");
-    renderPage();
-  } catch (error) {
-    errorElement.textContent = error.message;
+document.addEventListener('click',async event=>{
+  if(event.target.closest('.skip-link')){event.preventDefault();main.focus();return;}
+  const closer=event.target.closest('[data-close]');if(closer){closer.closest('dialog').close();return;}
+  const button=event.target.closest('[data-action]');if(!button)return;
+  if(button.disabled)return;
+  button.disabled=true;try{await runAction(button);}catch(e){if(e.name!=='AbortError')toast(e.message);}finally{if(button.isConnected)button.disabled=false;}
+});
+$('#sidebarUser').addEventListener('click',()=>{if(!isAuthenticated())loginDialog.showModal();else location.hash='#perfil';});
+document.addEventListener('submit',event=>{
+  const form=event.target;if(!(form instanceof HTMLFormElement))return;event.preventDefault();
+  busy(form,async()=>{
+    const data=new FormData(form),value=Object.fromEntries(data);
+    if(form.id==='loginForm'){
+      const result=await api('/auth/login',{method:'POST',body:JSON.stringify(value)});storeSession(result);loginDialog.close();form.reset();updateUser();renderPage();
+    }else if(form.id==='routeSearch'){searchQuery=value.q.trim();await loadRoutes(0);}
+    else if(form.id==='peopleSearch')await loadPeople(0,value.q.trim());
+    else if(form.id==='publicationForm'){
+      const payload={title:value.title,content:value.content,routeId:value.routeId?Number(value.routeId):null,photo:composerPhoto};
+      await api(composerExisting?`/publications/${composerExisting.id}`:'/publications',{method:composerExisting?'PUT':'POST',body:JSON.stringify(payload)});
+      dialog.close();toast(composerExisting?'Publicación actualizada':'Publicación creada');navigate('#inicio');
+    }else if(form.id==='commentForm'){
+      await api('/comments',{method:'POST',body:JSON.stringify({publicationId:currentPost.id,content:value.content})});form.reset();await loadComments(0);
+    }else if(form.id==='editCommentForm'){
+      await api(`/comments/${form.dataset.id}`,{method:'PUT',body:JSON.stringify({publicationId:Number(form.dataset.publication),content:value.content})});await openComments(Number(form.dataset.publication));
+    }else if(form.id==='bikeForm'){
+      await api(form.dataset.id?`/motorbikes/${form.dataset.id}`:'/motorbikes',{method:form.dataset.id?'PUT':'POST',body:JSON.stringify({...value,year:Number(value.year),photo:bikePhoto,
+        displacementCc:optionalNumber(value.displacementCc),powerCv:optionalNumber(value.powerCv),weightKg:optionalNumber(value.weightKg),category:value.category?.trim()||null,description:value.description?.trim()||null})});dialog.close();toast('Moto guardada');renderPage();
+    }else if(form.id==='profileForm'){
+      const profile=await api('/users/me',{method:'PUT',body:JSON.stringify(value)});session.name=profile.name;localStorage.setItem(userKey,JSON.stringify(session));updateUser();dialog.close();renderPage();
+    }else if(form.id==='passwordForm'){
+      if(value.newPassword!==value.confirmation)throw new Error('Las contraseñas no coinciden');
+      await api('/users/me/password',{method:'PUT',body:JSON.stringify({currentPassword:value.currentPassword,newPassword:value.newPassword})});dialog.close();logout(false);toast('Contraseña cambiada. Inicia sesión con la nueva contraseña.');loginDialog.showModal();
+    }else if(form.id==='addressSearch'){
+      addressResults=await api(`/addresses?q=${encodeURIComponent(value.q)}`);
+      $('#addressResults').innerHTML=addressResults.length?addressResults.map((a,i)=>`<button class="search-result" type="button" data-action="address-point" data-index="${i}">${icon('pin')}${escapeHtml(a.name)}</button>`).join(''):'<p class="planner-note">No se encontraron direcciones.</p>';
+    }else if(form.id==='placeForm'){
+      const type=form.querySelector('[name=type]').value;
+      if(type==='PUBLIC_POI'&&!confirm('Este lugar será público y no podrá editarse ni borrarse. ¿Publicarlo?'))return;
+      await api(form.dataset.id?`/places/${form.dataset.id}`:'/places',{method:form.dataset.id?'PUT':'POST',body:JSON.stringify({name:value.name||null,description:value.description||null,type,latitude:Number(value.latitude),longitude:Number(value.longitude)})});dialog.close();toast('Lugar guardado');if($('#plannerPanel'))await loadMapPlaces();else renderPage();
+    }
+  });
+});
+document.addEventListener('input',event=>{
+  const el=event.target;
+  if(el.dataset.pointName!==undefined){const point=routeDraft.waypoints[Number(el.dataset.pointName)];if(point){point.name=el.value;point.labelDirty=true;markDirty();}return;}
+  if(el.closest('#plannerPanel')&&el.id!=='addressSearch'&&!el.closest('#addressSearch')){
+    if($('#'+el.id+'Value'))$('#'+el.id+'Value').textContent=el.value;
+    if(Object.keys(defaultOptions).includes(el.id))$('#routePreset').value='custom';
+    if(!['showPublic','showOwn','routeMode','targetKm','bearing'].includes(el.id))markDirty();
   }
 });
-
-document.addEventListener("click", event => {
-  const target = event.target.closest("button,a"); if (!target) return;
-  if (target.id === "sidebarCreate") location.hash = "#crear";
-  if (target.id === "sidebarUser" && !isAuthenticated()) loginDialog.showModal();
-  if (target.id === "openLogin") loginDialog.showModal();
-  if (target.id === "quickPost") createPublication();
-  if (target.dataset.go) location.hash = `#${target.dataset.go}`;
-  if (target.dataset.openRoute) openRoute(Number(target.dataset.openRoute));
-  if (target.dataset.comment) openComments(Number(target.dataset.comment));
-  if (target.dataset.share) navigator.clipboard?.writeText(location.href).then(() => toast("Enlace copiado"));
-  if (target.dataset.profileTab) showProfileTab(target.dataset.profileTab);
-  if (target.id === "createRoute") createRouteDraft();
-  if (target.id === "recalculateRoute") api(`/routes/${currentRouteId}/calculate`, { method: "POST" }).then(result => { toast(`Distancia: ${result.distanceKm?.toFixed(1) || 0} km`); openRoute(currentRouteId); }).catch(error => toast(error.message));
-  if (target.dataset.removePoint) { const i = Number(target.dataset.removePoint); routeDraft.waypoints.splice(i, 1); window.draftMarkers[i]?.remove(); window.draftMarkers.splice(i, 1); renderWaypoints(); }
-  if (target.id === "clearDraft") { routeDraft.waypoints = []; window.draftMarkers?.forEach(m => m.remove()); window.draftMarkers = []; renderWaypoints(); }
-  if (target.id === "addBike") addMotorbike();
+document.addEventListener('change',async event=>{
+  const el=event.target;
+  if(el.id==='publicationPhoto'||el.id==='bikePhoto'){
+    const isBike=el.id==='bikePhoto', publish=el.closest('form').querySelector('[type=submit]');
+    if(publish)publish.disabled=true;
+    try{
+      const photo=await readPhoto(el.files[0]);
+      if(photo!==undefined){
+        if(isBike)bikePhoto=photo;else composerPhoto=photo;
+        $(isBike?'#bikePhotoPreview':'#photoPreview').innerHTML=photoUrl(photo)?`<img class="photo-preview" src="${photoUrl(photo)}" alt="Vista previa">`:'';
+      }
+    }catch(e){el.value='';toast(e.message);}finally{if(publish)publish.disabled=false;}
+  }else if(['themeSetting','fontSetting','languageSetting'].includes(el.id)){
+    const key={themeSetting:'theme',fontSetting:'fontSize',languageSetting:'language'}[el.id];preferences[key]=el.value;savePreferences();
+    if(key==='language')location.reload();else renderSettings();
+  }else if(el.id==='showPublic'||el.id==='showOwn')drawMapPlaces();
+  else if(el.id==='routeMode'){routeDraft.mode=el.value;$('#circularOptions').open=el.value==='circular';markDirty();}
+  else if(el.id==='targetKm'||el.id==='bearing'){routeDraft.targetKm=Number($('#targetKm').value);routeDraft.bearing=Number($('#bearing').value);persistDraft();}
+  else if(el.id==='routePreset'){
+    const presets={escape:defaultOptions,direct:{...defaultOptions,useHighways:.8,useTolls:.5,useCurvature:.5,useLivingStreets:.1,topSpeed:130},adventure:{...defaultOptions,useTrails:.5,useTracks:.5,useCurvature:.7,topSpeed:70}};
+    const preset=presets[el.value];if(preset){for(const [key,value]of Object.entries(preset)){$('#'+key).value=value;if($('#'+key+'Value'))$('#'+key+'Value').textContent=value;}markDirty();}
+  }else if(el.dataset.stop!==undefined){const point=routeDraft.waypoints[Number(el.dataset.stop)];point.stop=el.checked;point.placeId=null;point.type=point.stop?'PRIVATE_POI':'PASS_THROUGH';markDirty();}
 });
-
-window.addEventListener("hashchange", renderPage);
-updateUser(); refreshSidebarData(); renderPage();
+window.addEventListener('hashchange',()=>{
+  if(editorBusy){history.replaceState(null,'',previousHash||'#crear');toast('Espera a que termine el guardado');return;}
+  previousHash=location.hash;if(dialog.open)dialog.close();collectDraft();renderPage();
+});
+window.addEventListener('beforeunload',event=>{if(editorBusy){event.preventDefault();event.returnValue='';}});
+applyPreferences();
+document.querySelectorAll('[data-icon]').forEach(el=>el.insertAdjacentHTML('afterbegin',icon(el.dataset.icon)));
+translate(document);updateUser();renderPage();

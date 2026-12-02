@@ -1,76 +1,55 @@
 <!doctype html>
-<html lang="es">
-
+<html lang="es" data-theme="dark">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>RutaLibre — Comunidad motera</title>
-  <meta name="theme-color" content="#101217">
+  <meta name="theme-color" content="#080a0c">
+  <title>Motorhome · La próxima curva</title>
   <link rel="preconnect" href="https://unpkg.com">
   <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
   <link rel="stylesheet" href="/css/app.css">
 </head>
-
 <body>
+  <a class="skip-link" href="#mainContent">Saltar al contenido</a>
   <div class="app-shell">
     <aside class="sidebar">
-      <a class="brand" href="#inicio" aria-label="RutaLibre">
-        <span class="brand-mark">R</span><span>RutaLibre</span>
-      </a>
+      <a class="brand" href="#inicio" aria-label="Motorhome, inicio"><img class="brand-image" src="/images/motorhome-logo-simplificado.png" alt="Motorhome · La próxima curva" width="2172" height="724"></a>
       <nav class="main-nav" aria-label="Principal">
-        <a href="#inicio" data-route="inicio"><span>⌂</span><b>Inicio</b></a>
-        <a href="#explorar" data-route="explorar"><span>⌕</span><b>Explorar</b></a>
-        <a href="#crear" data-route="crear"><span>＋</span><b>Crear</b></a>
-        <a href="#perfil" data-route="perfil"><span>◉</span><b>Perfil</b></a>
+        <a href="#inicio" data-route="inicio" data-icon="home">Inicio</a>
+        <a href="#explorar" data-route="explorar" data-icon="compass">Explorar rutas</a>
+        <a href="#personas" data-route="personas" data-icon="search">Buscar personas</a>
+        <a href="#crear" data-route="crear" data-icon="route">Crear ruta</a>
+        <a href="#lugares" data-route="lugares" data-icon="pin">Mis lugares</a>
+        <a href="#perfil" data-route="perfil" data-icon="user">Mi perfil</a>
       </nav>
-      <button class="primary wide" id="sidebarCreate">Crear publicación</button>
-      <button class="user-chip" id="sidebarUser">
-        <span class="avatar" id="sidebarAvatar">?</span>
-        <span><b id="sidebarName">Invitado</b><small id="sidebarHandle">Inicia sesión</small></span>
-        <span>•••</span>
-      </button>
+      <button class="primary wide" data-action="compose" data-icon="plus">Crear publicación</button>
+      <div class="sidebar-bottom">
+        <a class="settings-link" href="#ajustes" data-icon="settings">Ajustes</a>
+        <button class="user-chip" id="sidebarUser"><span class="avatar" id="sidebarAvatar">M</span><span><b id="sidebarName">Invitado</b><small id="sidebarHandle">Inicia sesión</small></span><span class="user-indicator"></span></button>
+      </div>
     </aside>
-
-    <main class="feed" id="mainContent" tabindex="-1"></main>
-
-    <aside class="right-panel">
-      <div class="search-box"><span>⌕</span><input id="searchInput" placeholder="Buscar rutas o personas"></div>
-      <section class="panel-card">
-        <h3>Rutas cercanas</h3>
-        <div id="nearRoutes" class="compact-list"></div>
-      </section>
-      <section class="panel-card">
-        <h3>Tu garaje</h3>
-        <div id="garageSummary" class="compact-list"></div>
-      </section>
-    </aside>
+    <main id="mainContent" class="main-content" tabindex="-1"></main>
   </div>
-
-  <div class="mobile-nav">
-    <a href="#inicio" data-route="inicio">⌂<span>Inicio</span></a>
-    <a href="#explorar" data-route="explorar">⌕<span>Explorar</span></a>
-    <a href="#crear" data-route="crear" class="mobile-create">＋</a>
-    <a href="#perfil" data-route="perfil">◉<span>Perfil</span></a>
-  </div>
-
+  <nav class="mobile-nav" aria-label="Principal móvil">
+    <a href="#inicio" data-route="inicio" data-icon="home">Inicio</a>
+    <a href="#explorar" data-route="explorar" data-icon="compass">Explorar</a>
+    <a href="#crear" data-route="crear" data-icon="plus">Crear</a>
+    <a href="#personas" data-route="personas" data-icon="search">Personas</a>
+    <a href="#perfil" data-route="perfil" data-icon="user">Perfil</a>
+  </nav>
   <dialog id="loginDialog">
-    <form method="dialog" id="loginForm">
-      <button class="dialog-close" value="cancel" aria-label="Cerrar">×</button>
-      <div class="dialog-icon">R</div>
-      <h2>Bienvenido a RutaLibre</h2>
-      <p>Inicia sesión para publicar rutas, guardar lugares y conectar con otros moteros.</p>
-      <label>Email<input type="email" name="email" required autocomplete="email"
-          placeholder="motero@example.com"></label>
-      <label>Contraseña<input type="password" name="password" required autocomplete="current-password"
-          placeholder="Tu contraseña"></label>
-      <p class="form-error" id="loginError"></p>
-      <button class="primary wide" type="submit">Iniciar sesión</button>
+    <form id="loginForm">
+      <button type="button" class="dialog-close" data-close aria-label="Cerrar">×</button>
+      <img class="login-logo" src="/images/motorhome-logo-simplificado.png" alt="Motorhome · La próxima curva" width="2172" height="724"><h2>Vuelve a la carretera.</h2><p>Tu comunidad, tus rutas, tu próxima escapada.</p>
+      <label>Correo electrónico<input type="email" name="email" required autocomplete="email" placeholder="tu@email.com"></label>
+      <label>Contraseña<input type="password" name="password" required autocomplete="current-password" placeholder="Tu contraseña"></label>
+      <p class="form-error" id="loginError" role="alert"></p><button class="primary wide" type="submit">Iniciar sesión</button>
     </form>
   </dialog>
-
-  <div class="toast-region" id="toastRegion"></div>
+  <dialog id="editorDialog" class="editor-dialog"></dialog>
+  <div class="toast-region" id="toastRegion" role="status" aria-live="polite"></div>
   <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+  <script src="/js/translations.js"></script>
   <script src="/js/app.js"></script>
 </body>
-
 </html>
