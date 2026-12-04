@@ -14,7 +14,7 @@ import static org.mockito.Mockito.*;
 class MotorbikePhotoTest {
     final MotorbikeRepository bikes=mock(MotorbikeRepository.class);
     final UserRepository users=mock(UserRepository.class);
-    final MotorbikeService service=new MotorbikeService(bikes,users);
+    final MotorbikeService service=new MotorbikeService(bikes,users,mock(gal.usc.etse.es.motorhome.repository.PublicationRepository.class));
     final User ana=new User("ana","hash","Ana","ana@example.test");
     final byte[] jpeg={(byte)255,(byte)216,(byte)255,0};
     Motorbike bike;

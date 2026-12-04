@@ -1,14 +1,20 @@
 package gal.usc.etse.es.motorhome.model.entity;
 
-import lombok.Getter;
-import lombok.Setter;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.Id;
+import jakarta.persistence.JoinColumn;
+import jakarta.persistence.JoinTable;
+import jakarta.persistence.Lob;
+import jakarta.persistence.ManyToMany;
 import jakarta.persistence.Table;
+import jakarta.persistence.UniqueConstraint;
 import jakarta.validation.constraints.NotBlank;
-
+import java.util.HashSet;
 import java.util.Objects;
+import java.util.Set;
+import lombok.Getter;
+import lombok.Setter;
 
 @Entity
 @Table(name = "users")
@@ -33,9 +39,18 @@ public class User {
     @Column(nullable = false, unique = true)
     private String email;
 
-
     @Column(length = 500)
     private String description;
+
+    @Lob
+    private byte[] photo;
+
+    @ManyToMany
+    @JoinTable(name = "user_follows",
+        joinColumns = @JoinColumn(name = "follower_username"),
+        inverseJoinColumns = @JoinColumn(name = "followed_username"),
+        uniqueConstraints = @UniqueConstraint(columnNames = {"follower_username", "followed_username"}))
+    private Set<User> following = new HashSet<>();
 
     public User() {
     }

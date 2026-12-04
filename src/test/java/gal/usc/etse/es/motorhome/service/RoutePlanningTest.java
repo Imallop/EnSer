@@ -32,6 +32,18 @@ class RoutePlanningTest {
     RouteWaypoint first;
     RouteWaypoint second;
 
+    @Test void placeCategoryFilterKeepsViewerAndPagination() {
+        var page=org.springframework.data.domain.PageRequest.of(0,12);
+        for (var types : List.of(Set.of(PlaceType.PASS_THROUGH), Set.of(PlaceType.PRIVATE_POI, PlaceType.PUBLIC_POI))) {
+            when(saved.findVisibleByTypes("ana",types,page)).thenReturn(org.springframework.data.domain.Page.empty());
+            assertTrue(places.list(types,page).isEmpty());
+            verify(saved).findVisibleByTypes("ana",types,page);
+        }
+        when(saved.findVisible("ana",page)).thenReturn(org.springframework.data.domain.Page.empty());
+        assertTrue(places.list(null,page).isEmpty());
+        verify(saved).findVisible("ana",page);
+    }
+
     @BeforeEach void setUp() {
         SecurityContextHolder.getContext().setAuthentication(UsernamePasswordAuthenticationToken.authenticated("ana", null, List.of()));
         route = new Route(ana, "Ruta", null, 12.0, LocalDateTime.now()); route.setId(1L);
@@ -106,7 +118,7 @@ class RoutePlanningTest {
     }
     @Test void calculateStoresMetricsAndGeoJsonAndOptionsInvalidateIt() {
         var geometry = new RouteGeometryResponse("LineString", List.of(List.of(-8.0, 42.0), List.of(-7.9, 42.1)));
-        when(valhalla.calculate(eq(route), anyList())).thenReturn(new ValhallaService.Calculation(15, 120, geometry));
+        when(valhalla.calculate(eq(route), anyList())).thenReturn(new RouteCalculationResponse(15, 120, geometry));
         assertTrue(service.calculate(1L).calculated()); assertEquals(geometry, service.geometry(1L));
         service.update(1L, new RouteRequest("Ruta", null, false, 0.0, 0.0, 0.0));
         assertThrows(ResourceConflictException.class, () -> service.geometry(1L)); assertNull(route.getDurationSeconds());

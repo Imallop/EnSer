@@ -21,6 +21,11 @@ public class RouteController {
         this.service = service;
     }
 
+    @PostMapping("/preview")
+    public RouteCalculationResponse preview(@Valid @RequestBody RoutePreviewRequest request) {
+        return service.preview(request);
+    }
+
     @PostMapping
     public ResponseEntity<RouteResponse> create(@Valid @RequestBody RouteRequest request) {
         RouteResponse response = service.create(request);

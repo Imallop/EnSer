@@ -1,11 +1,13 @@
 package gal.usc.etse.es.motorhome.service;
 
 import gal.usc.etse.es.motorhome.exception.*;
+import gal.usc.etse.es.motorhome.model.dto.RouteCalculationResponse;
 import gal.usc.etse.es.motorhome.model.dto.RouteGeometryResponse;
 import gal.usc.etse.es.motorhome.model.entity.*;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 import tools.jackson.databind.*;
+import gal.usc.etse.es.motorhome.model.dto.RoutePreviewRequest.Point;
 import java.net.URI;
 import java.net.http.*;
 import java.time.Duration;
@@ -43,10 +45,15 @@ public class ValhallaService {
         this.snapRadiusMeters = snapRadiusMeters;
     }
 
-    public record Calculation(double distanceKm, double durationSeconds, RouteGeometryResponse geometry) {
+    public RouteCalculationResponse calculate(Route route, List<RouteWaypoint> waypoints) {
+        return calculatePoints(route, waypoints.stream().map(waypoint -> {
+            var saved = waypoint.getSavedPlace();
+            return new Point(saved.getPlace().getLatitude(), saved.getPlace().getLongitude(),
+                    saved.getType() != PlaceType.PASS_THROUGH);
+        }).toList());
     }
 
-    public Calculation calculate(Route route, List<RouteWaypoint> waypoints) {
+    public RouteCalculationResponse calculatePoints(Route route, List<Point> waypoints) {
         if (waypoints.size() < 2)
             throw new ResourceConflictException("La ruta necesita al menos dos puntos");
         if (waypoints.size() > 500)
@@ -55,10 +62,9 @@ public class ValhallaService {
         Double previousLat = null;
         Double previousLon = null;
         for (int i = 0; i < waypoints.size(); i++) {
-            RouteWaypoint waypoint = waypoints.get(i);
-            Place place = waypoint.getSavedPlace().getPlace();
-            Double latitude = place.getLatitude();
-            Double longitude = place.getLongitude();
+            Point waypoint = waypoints.get(i);
+            Double latitude = waypoint.latitude();
+            Double longitude = waypoint.longitude();
             validateCoordinate(latitude, longitude);
             double lat = latitude;
             double lon = longitude;
@@ -68,7 +74,7 @@ public class ValhallaService {
             previousLat = lat;
             previousLon = lon;
             String type = i == 0 || i == waypoints.size() - 1
-                    || waypoint.getSavedPlace().getType() != PlaceType.PASS_THROUGH
+                    || waypoint.stop()
                             ? "break"
                             : "through";
             // No se envían nombres ni descripciones personales al proveedor.
@@ -120,7 +126,7 @@ public class ValhallaService {
             double distance = result.path("distance").asDouble(), duration = result.path("duration").asDouble();
             if (!Double.isFinite(distance) || !Double.isFinite(duration) || distance < 0 || duration < 0)
                 throw new RoutingException("Resumen de Valhalla no válido");
-            return new Calculation(distance / 1000.0, duration, new RouteGeometryResponse("LineString", points));
+            return new RouteCalculationResponse(distance / 1000.0, duration, new RouteGeometryResponse("LineString", points));
         } catch (InterruptedException error) {
             Thread.currentThread().interrupt();
             throw new RoutingException("Se interrumpió el cálculo de la ruta");

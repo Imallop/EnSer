@@ -35,7 +35,7 @@ class RefreshSessionTest {
     void setup() {
         ReflectionTestUtils.setField(service, "tokenTTL", Duration.ofMinutes(15));
         ReflectionTestUtils.setField(service, "refreshTTL", Duration.ofDays(14));
-        when(users.findByUsername("ana")).thenReturn(Optional.of(ana));
+        when(users.findById("ana")).thenReturn(Optional.of(ana));
     }
 
     @Test
@@ -87,7 +87,7 @@ class RefreshSessionTest {
     @Test
     void deletedUserCannotRenew() {
         when(tokens.findById(old)).thenReturn(Optional.of(new RefreshToken(old, "ana", 0)));
-        when(users.findByUsername("ana")).thenReturn(Optional.empty());
+        when(users.findById("ana")).thenReturn(Optional.empty());
         assertThrows(InvalidRefreshTokenException.class, () -> service.refresh(old));
         verify(tokens, never()).rotate(any(), any());
     }

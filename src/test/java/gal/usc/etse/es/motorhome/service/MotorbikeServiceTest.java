@@ -20,7 +20,7 @@ import static org.mockito.Mockito.*;
 class MotorbikeServiceTest {
     private final MotorbikeRepository bikes = mock(MotorbikeRepository.class);
     private final UserRepository users = mock(UserRepository.class);
-    private final MotorbikeService service = new MotorbikeService(bikes, users);
+    private final MotorbikeService service = new MotorbikeService(bikes, users, mock(gal.usc.etse.es.motorhome.repository.PublicationRepository.class));
     private final User owner = new User("ana", "secret-hash", "Ana", "ana@example.test");
     private final MotorbikeRequest request = new MotorbikeRequest("Honda", "CB500", 2020);
 
@@ -71,6 +71,7 @@ class MotorbikeServiceTest {
         var bike = new Motorbike(new User("bruno", "hash", "Bruno", "b@example.test"), "Honda", "CB500", 2020);
         bike.setId(2L);
         when(bikes.findById(2L)).thenReturn(Optional.of(bike));
+        when(bikes.findForUpdate(2L)).thenReturn(Optional.of(bike));
         assertEquals("bruno", service.findById(2L).ownerUsername());
         assertThrows(org.springframework.security.access.AccessDeniedException.class, () -> service.update(2L, request));
         assertThrows(org.springframework.security.access.AccessDeniedException.class, () -> service.delete(2L));
@@ -84,6 +85,7 @@ class MotorbikeServiceTest {
         bike.setId(2L);
         when(users.findById("ana")).thenReturn(Optional.of(owner));
         when(bikes.findById(2L)).thenReturn(Optional.of(bike));
+        when(bikes.findForUpdate(2L)).thenReturn(Optional.of(bike));
         when(bikes.save(bike)).thenReturn(bike);
         var page = PageRequest.of(0, 10);
         when(bikes.findAll(page)).thenReturn(new PageImpl<>(List.of(bike)));

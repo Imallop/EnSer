@@ -1,17 +1,19 @@
 package gal.usc.etse.es.motorhome.repository;
 
-import org.springframework.data.repository.query.Param;
-import org.springframework.data.jpa.repository.Query;
-import org.springframework.data.jpa.repository.Lock;
-import org.springframework.data.domain.Pageable;
-import org.springframework.data.domain.Page;
+import gal.usc.etse.es.motorhome.model.entity.Route;
 import jakarta.persistence.LockModeType;
 import java.util.Optional;
-
-import gal.usc.etse.es.motorhome.model.entity.Route;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Lock;
+import org.springframework.data.jpa.repository.Query;
+import org.springframework.data.repository.query.Param;
 
 public interface RouteRepository extends JpaRepository<Route, Long> {
+    @Query("select r from Route r where r.owner in (select f from User u join u.following f where u.username = :viewer) and (r.privateRoute is null or r.privateRoute = false)")
+    Page<Route> findFollowing(@Param("viewer") String viewer, Pageable pageable);
+
     @Query("select r from Route r where r.owner.username = :owner and (r.privateRoute is null or r.privateRoute = false or r.owner.username = :viewer)")
     Page<Route> findByOwnerVisible(@Param("owner") String owner, @Param("viewer") String viewer, Pageable pageable);
 

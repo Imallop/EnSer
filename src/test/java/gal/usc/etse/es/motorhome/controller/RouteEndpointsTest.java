@@ -8,7 +8,6 @@ import org.junit.jupiter.api.*;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.context.annotation.*;
-import org.springframework.security.access.hierarchicalroles.RoleHierarchy;
 import org.springframework.test.context.ContextConfiguration;
 import org.springframework.test.context.junit.jupiter.SpringExtension;
 import org.springframework.test.context.web.WebAppConfiguration;
@@ -41,7 +40,6 @@ class RouteEndpointsTest {
         @Bean CommentService comments() { return mock(CommentService.class); }
         @Bean AuthenticationService authentication() {
             var service = mock(AuthenticationService.class);
-            when(service.loadRoleHierarchy()).thenReturn(mock(RoleHierarchy.class));
             when(service.parseJWT("valid")).thenReturn(new User("ana", null, "Ana"));
             return service;
         }

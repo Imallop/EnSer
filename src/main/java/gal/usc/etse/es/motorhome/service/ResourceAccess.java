@@ -5,6 +5,7 @@ import org.springframework.security.authentication.AuthenticationCredentialsNotF
 import org.springframework.security.authentication.AnonymousAuthenticationToken;
 import org.springframework.security.core.context.SecurityContextHolder;
 
+// Los servicios toman el usuario del contexto de seguridad para comprobar la propiedad.
 final class ResourceAccess {
     private ResourceAccess() { }
 

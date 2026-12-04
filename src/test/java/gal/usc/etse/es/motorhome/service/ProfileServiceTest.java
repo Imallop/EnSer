@@ -25,13 +25,13 @@ class ProfileServiceTest {
     final Pageable page=PageRequest.of(0,12);
     @BeforeEach void setup(){
         SecurityContextHolder.getContext().setAuthentication(UsernamePasswordAuthenticationToken.authenticated("ana",null,List.of()));
-        when(users.findByUsername("ana")).thenReturn(Optional.of(ana));
+        when(users.findById("ana")).thenReturn(Optional.of(ana));
     }
     @AfterEach void cleanup(){SecurityContextHolder.clearContext();}
     @Test void publicProfileHasOnlyPublicFields(){
         ana.setDescription("Me gustan las curvas");
         assertEquals(new ProfileResponse("ana","Ana","Me gustan las curvas"),service.get("ana"));
-        assertEquals(List.of("username","name","description"),Arrays.stream(ProfileResponse.class.getRecordComponents()).map(java.lang.reflect.RecordComponent::getName).toList());
+        assertEquals(List.of("username","name","description","photo"),Arrays.stream(ProfileResponse.class.getRecordComponents()).map(java.lang.reflect.RecordComponent::getName).toList());
     }
     @Test void profileUpdateAlwaysUsesAuthenticatedUser(){
         service.update(new ProfileRequest(" Nombre nuevo ","Descripción"));
@@ -43,7 +43,7 @@ class ProfileServiceTest {
         assertEquals("ana",service.search(" ana ",page).getContent().get(0).username());
     }
     @Test void profileRoutesUseVisibilityOfCurrentViewer(){
-        when(users.findByUsername("bea")).thenReturn(Optional.of(new User("bea","hash","Bea","bea@example.test")));
+        when(users.findById("bea")).thenReturn(Optional.of(new User("bea","hash","Bea","bea@example.test")));
         when(routes.findByOwnerVisible("bea","ana",page)).thenReturn(Page.empty());
         assertTrue(service.routes("bea",page).isEmpty());
         verify(routes).findByOwnerVisible("bea","ana",page);
@@ -57,6 +57,35 @@ class ProfileServiceTest {
         when(passwords.matches("correct","hash")).thenReturn(true);when(passwords.encode("new-password")).thenReturn("new-hash");
         service.changePassword(new PasswordRequest("correct","new-password"));
         assertEquals("new-hash",ana.getPassword());verify(tokens).invalidateUser("ana");
+    }
+    @Test void followIsIdempotentAndCannotFollowSelf(){
+        User bea=new User("bea","hash","Bea","bea@example.test");
+        when(users.findById("bea")).thenReturn(Optional.of(bea));
+        when(users.findForUpdate("ana")).thenReturn(Optional.of(ana));
+        assertThrows(BadRequestException.class,()->service.follow("ana",true));
+        assertTrue(service.follow("bea",true).following());
+        service.follow("bea",true);
+        assertEquals(1,ana.getFollowing().size());
+        assertFalse(service.follow("bea",false).following());
+        assertTrue(ana.getFollowing().isEmpty());
+    }
+    @Test void photoUsesCurrentUserAndRejectsInvalidImages(){
+        assertThrows(BadRequestException.class,()->service.photo(new ProfilePhotoRequest(new byte[]{1,2,3})));
+        byte[] photo={(byte)255,(byte)216,(byte)255,0};
+        assertArrayEquals(photo,service.photo(new ProfilePhotoRequest(photo)).photo());
+        assertNull(service.photo(new ProfilePhotoRequest(null)).photo());
+    }
+    @Test void followingRoutesUseOnlyCurrentViewer(){
+        when(routes.findFollowing("ana",page)).thenReturn(Page.empty());
+        assertTrue(service.followingRoutes(page).isEmpty());
+        verify(routes).findFollowing("ana",page);
+    }
+    @Test void connectionListsArePagedAndUseRequestedProfile(){
+        when(users.findFollowerProfiles("ana",page)).thenReturn(new PageImpl<>(List.of(ana)));
+        when(users.findFollowingProfiles("ana",page)).thenReturn(Page.empty());
+        assertEquals("ana",service.followers("ana",page).getContent().get(0).username());
+        assertTrue(service.following("ana",page).isEmpty());
+        assertThrows(ResourceNotFoundException.class,()->service.followers("missing",page));
     }
     @Test void missingProfileIs404(){assertThrows(ResourceNotFoundException.class,()->service.get("missing"));}
 }

@@ -4,12 +4,12 @@ const vm=require('node:vm');
 const fs=require('node:fs');
 const path=require('node:path');
 const code=fs.readFileSync(path.join(__dirname,'../../main/resources/static/js/app.js'),'utf8');
-const definitions=code.slice(0,code.indexOf("document.addEventListener('click'"));
+const definitions=code.slice(0,code.indexOf("document.addEventListener('keydown'"));
 function app(){
   const elements=new Map();
   const make=()=>({value:'',checked:true,innerHTML:'',textContent:'',disabled:false,hidden:false,
     classList:{add(){},remove(){}},querySelectorAll:()=>[],append(){},insertAdjacentHTML(){}});
-  for(const key of ['routeName','routeDescription','routePrivate','routeStatus','savedRouteLink','plannerPanel','waypointList','pointCount','mapSummary','targetKm','bearing'])elements.set('#'+key,make());
+  for(const key of ['routeName','routeDescription','routePrivate','routeStatus','savedRouteLink','plannerPanel','waypointList','pointCount','mapSummary','targetKm','bearing','loginDialog','editorDialog'])elements.set('#'+key,make());
   elements.get('#routeName').value='Mi escapada';elements.get('#routePrivate').value='false';
   elements.get('#targetKm').value=120;elements.get('#bearing').value=90;
   const storage=new Map([['rutalibre_user','{"id":"ana","name":"Ana"}']]);
@@ -124,4 +124,60 @@ test('la navegación recarga una sola vez cuando ya estamos en la pantalla de de
   const a=app();let renders=0;a.context.renderPage=()=>{renders++;};
   a.context.location.hash='#inicio';a.context.navigate('#inicio');assert.equal(renders,1);
   a.context.navigate('#explorar');assert.equal(a.context.location.hash,'#explorar');assert.equal(renders,1);
+});
+
+test('seguir y dejar de seguir envía el método correcto al perfil elegido',async()=>{
+  const a=app(),calls=[];a.context.api=async(url,options)=>{calls.push([url,options.method]);};a.context.renderPage=()=>{};
+  await a.context.runAction({dataset:{action:'follow',username:'bea',following:'false'}});
+  await a.context.runAction({dataset:{action:'follow',username:'bea',following:'true'}});
+  assert.deepEqual(calls,[['/users/bea/follow','PUT'],['/users/bea/follow','DELETE']]);
+});
+test('el avatar valida la foto y escapa el nombre alternativo',()=>{
+  const a=app();assert.ok(a.context.avatar({name:'Ana',photo:'/9j/AAAA'}).includes('data:image/jpeg;base64,'));
+  assert.equal(a.context.avatar({name:'<script>',photo:'bad'}),'&lt;');
+});
+test('cerrar sesión borra las credenciales y abre el formulario de acceso',()=>{
+  const a=app();let opened=0,mode;
+  const login=a.elements.get('#loginDialog');login.open=false;login.showModal=()=>{opened++;};
+  a.elements.get('#editorDialog').close=()=>{};
+  a.context.updateUser=()=>{};a.context.setAuthMode=value=>{mode=value;};a.context.navigate=()=>{};
+  a.run('localStorage.setItem(tokenKey,"access")');
+  a.context.logout(false);
+  assert.equal(a.context.isAuthenticated(),false);assert.equal(opened,1);assert.equal(mode,false);
+});
+
+test('la publicación muestra primero la foto y después la miniatura real de ruta',()=>{
+  const a=app();const html=a.context.postCard({id:9,authorUsername:'ana',title:'Salida',createdAt:'2026-01-01',photo:'/9j/AAAA',routeId:7});
+  assert.ok(html.indexOf('class="post-photo"')<html.indexOf('data-route-preview="7"'));
+  assert.ok(html.includes('data-action="post-slide"'));assert.ok(html.includes('data-comments="9" hidden'));
+  const onlyRoute=a.context.postCard({id:10,authorUsername:'ana',createdAt:'2026-01-01',routeId:7});
+  assert.ok(onlyRoute.includes('data-route-preview="7"'));assert.ok(!onlyRoute.includes('data-action="post-slide"'));
+});
+test('editar metadatos conserva el trazado; cambiar recorrido lo elimina',()=>{
+  const a=app();let removed=0;
+  a.context.testLine={};a.context.testMap={removeLayer(){removed++;}};
+  a.run('lineLayer=testLine;currentMap=testMap');
+  a.context.markDirty(false);assert.equal(removed,0);assert.equal(a.run('lineLayer===testLine'),true);
+  a.context.markDirty();assert.equal(removed,1);assert.equal(a.run('lineLayer'),null);
+});
+test('borrar un punto seleccionado modifica solo ese punto y limpia la selección',()=>{
+  const a=app();a.run('routeDraft.waypoints=[{lat:1,lng:1},{lat:2,lng:2},{lat:3,lng:3}];selectedPoint=1');
+  a.context.drawWaypoints=()=>{};a.context.renderWaypoints=()=>{};
+  a.context.removePoint(1);assert.equal(a.run('routeDraft.waypoints.length'),2);
+  assert.equal(a.run('routeDraft.waypoints[1].lat'),3);assert.equal(a.run('selectedPoint'),null);
+});
+
+test('el filtro de lugares se envía al servidor antes de paginar',async()=>{
+  const a=app(),urls=[];a.elements.set('#placeItems',{innerHTML:'',insertAdjacentHTML(){}});
+  a.context.api=async url=>{urls.push(url);return {content:[],page:{totalPages:1}};};
+  a.context.addMore=()=>{};a.context.translate=()=>{};
+  a.run("selectedPlaceTypes=new Set(['PRIVATE_POI','PUBLIC_POI'])");await a.context.loadPlaces(0);
+  a.run("selectedPlaceTypes=new Set(placeTypes)");await a.context.loadPlaces(0);
+  assert.ok(urls[0].includes('&type=PRIVATE_POI&type=PUBLIC_POI'));assert.ok(!urls[1].includes('&type='));
+});
+
+test('la publicación enlaza la moto y escapa sus datos sin cambiar el carrusel',()=>{
+  const a=app();const post={id:1,authorUsername:'ana',title:'Salida',createdAt:'2026-01-01',motorbike:{id:7,brand:'<Honda>',model:'CB500',year:2020,photo:'/9j/AAAA'}};
+  const html=a.context.postCard(post);assert.ok(html.includes('href="#moto/7"'));assert.ok(html.includes('&lt;Honda&gt;'));assert.ok(html.includes('class="post-bike"'));
+  delete post.motorbike;assert.ok(!a.context.postCard(post).includes('class="post-bike"'));
 });

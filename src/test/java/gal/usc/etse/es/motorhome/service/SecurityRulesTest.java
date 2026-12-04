@@ -23,7 +23,7 @@ class SecurityRulesTest {
     final RouteWaypointRepository waypoints = mock(RouteWaypointRepository.class);
     final PlaceService places = mock(PlaceService.class);
     final RouteService routeService = new RouteService(routes, users, publications, mock(ValhallaService.class), new tools.jackson.databind.ObjectMapper());
-    final PublicationService publicationService = new PublicationService(publications, users, routes);
+    final PublicationService publicationService = new PublicationService(publications, users, routes, mock(gal.usc.etse.es.motorhome.repository.MotorbikeRepository.class));
     final CommentService commentService = new CommentService(comments, users, publications);
     final RouteWaypointService waypointService = new RouteWaypointService(routes, waypoints, places, mock(org.springframework.jdbc.core.JdbcTemplate.class));
     final gal.usc.etse.es.motorhome.model.entity.User ana = new gal.usc.etse.es.motorhome.model.entity.User("ana", "hash", "Ana", "ana@example.test");

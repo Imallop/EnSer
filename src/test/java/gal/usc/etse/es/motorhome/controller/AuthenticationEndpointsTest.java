@@ -14,7 +14,6 @@ import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.context.annotation.Import;
 import org.springframework.http.MediaType;
-import org.springframework.security.access.hierarchicalroles.RoleHierarchy;
 import org.springframework.test.context.ContextConfiguration;
 import org.springframework.test.context.junit.jupiter.SpringExtension;
 import org.springframework.test.context.web.WebAppConfiguration;
@@ -45,9 +44,7 @@ class AuthenticationEndpointsTest {
         MotorbikeService motorbikes() { return mock(MotorbikeService.class); }
         @Bean
         AuthenticationService authentication() {
-            var service = mock(AuthenticationService.class);
-            when(service.loadRoleHierarchy()).thenReturn(mock(RoleHierarchy.class));
-            return service;
+            return mock(AuthenticationService.class);
         }
     }
 

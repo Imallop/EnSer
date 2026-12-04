@@ -32,6 +32,11 @@ public class PlaceService {
     public Page<PlaceResponse> list(Pageable pageable) {
         return savedPlaces.findVisible(ResourceAccess.username(), pageable).map(PlaceResponse::from);
     }
+    public Page<PlaceResponse> list(Set<PlaceType> types, Pageable pageable) {
+        if (types == null) return list(pageable);
+        if (types.isEmpty()) return Page.empty(pageable);
+        return savedPlaces.findVisibleByTypes(ResourceAccess.username(), types, pageable).map(PlaceResponse::from);
+    }
     public PlaceResponse findById(Long id) { return PlaceResponse.from(requireVisible(id)); }
 
     @Transactional

@@ -1,26 +1,26 @@
 package gal.usc.etse.es.motorhome.service;
 
 import gal.usc.etse.es.motorhome.exception.ResourceConflictException;
-import org.springframework.security.access.prepost.PreAuthorize;
-
 import gal.usc.etse.es.motorhome.exception.ResourceNotFoundException;
 import gal.usc.etse.es.motorhome.model.dto.PublicationRequest;
 import gal.usc.etse.es.motorhome.model.dto.PublicationResponse;
+import gal.usc.etse.es.motorhome.model.entity.Motorbike;
 import gal.usc.etse.es.motorhome.model.entity.Publication;
 import gal.usc.etse.es.motorhome.model.entity.Route;
 import gal.usc.etse.es.motorhome.model.entity.User;
+import gal.usc.etse.es.motorhome.repository.MotorbikeRepository;
 import gal.usc.etse.es.motorhome.repository.PublicationRepository;
 import gal.usc.etse.es.motorhome.repository.RouteRepository;
 import gal.usc.etse.es.motorhome.repository.UserRepository;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotNull;
+import java.time.LocalDateTime;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.validation.annotation.Validated;
-
-import java.time.LocalDateTime;
 
 @Service
 @Validated
@@ -30,27 +30,22 @@ public class PublicationService {
     private final PublicationRepository publications;
     private final UserRepository users;
     private final RouteRepository routes;
+    private final MotorbikeRepository motorbikes;
 
-    public PublicationService(PublicationRepository publications, UserRepository users, RouteRepository routes) {
+    public PublicationService(PublicationRepository publications, UserRepository users, RouteRepository routes, MotorbikeRepository motorbikes) {
         this.publications = publications;
         this.users = users;
         this.routes = routes;
+        this.motorbikes = motorbikes;
     }
 
     @Transactional
     public PublicationResponse create(@NotNull @Valid PublicationRequest request) {
         PhotoValidation.validate(request.photo());
-        User author = requireAuthor(ResourceAccess.username());
-        Route route = request.routeId() != null ? requireRoute(request.routeId()) : null;
-
-        Publication publication = new Publication(
-                author,
-                route,
-                request.title(),
-                request.content(),
-                request.photo(),
-                LocalDateTime.now());
-
+        Publication publication = new Publication();
+        publication.setAuthor(requireAuthor(ResourceAccess.username()));
+        publication.setCreatedAt(LocalDateTime.now());
+        applyRequest(publication, request);
         return PublicationResponse.from(publications.save(publication));
     }
 
@@ -67,11 +62,16 @@ public class PublicationService {
         Publication publication = requirePublication(id);
         ResourceAccess.requireOwner(publication.getAuthor().getUsername());
         PhotoValidation.validate(request.photo());
+        applyRequest(publication, request);
+        return PublicationResponse.from(publications.save(publication));
+    }
+
+    private void applyRequest(Publication publication, PublicationRequest request) {
         publication.setRoute(request.routeId() != null ? requireRoute(request.routeId()) : null);
         publication.setTitle(request.title());
         publication.setContent(request.content());
         publication.setPhoto(request.photo());
-        return PublicationResponse.from(publications.save(publication));
+        publication.setMotorbike(request.motorbikeId() == null ? null : requireMotorbike(request.motorbikeId()));
     }
 
     @Transactional
@@ -79,6 +79,13 @@ public class PublicationService {
         Publication publication = requirePublication(id);
         ResourceAccess.requireOwner(publication.getAuthor().getUsername());
         publications.delete(publication);
+    }
+
+    private Motorbike requireMotorbike(Long id) {
+        var motorbike = motorbikes.findForUpdate(id)
+                .orElseThrow(() -> new ResourceNotFoundException("La moto no existe"));
+        ResourceAccess.requireOwner(motorbike.getOwner().getUsername());
+        return motorbike;
     }
 
     private User requireAuthor(String username) {

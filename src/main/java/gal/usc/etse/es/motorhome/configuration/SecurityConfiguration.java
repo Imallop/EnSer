@@ -1,11 +1,8 @@
 package gal.usc.etse.es.motorhome.configuration;
 
 import gal.usc.etse.es.motorhome.filter.JWTFilter;
-import gal.usc.etse.es.motorhome.service.AuthenticationService;
-import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
-import org.springframework.security.access.hierarchicalroles.RoleHierarchy;
 import org.springframework.security.config.annotation.method.configuration.EnableMethodSecurity;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.config.annotation.web.configurers.AbstractHttpConfigurer;
@@ -16,22 +13,13 @@ import org.springframework.security.web.authentication.www.BasicAuthenticationFi
 @Configuration
 @EnableMethodSecurity
 public class SecurityConfiguration {
-    private final JWTFilter jwtFilter;
-    private final AuthenticationService authenticationService;
-
-    @Autowired
-    public SecurityConfiguration(JWTFilter jwtFilter, AuthenticationService authenticationService) {
-        this.jwtFilter = jwtFilter;
-        this.authenticationService = authenticationService;
-    }
-
     @Bean
-    public SecurityFilterChain securityFilterChain(HttpSecurity http) throws Exception {
+    public SecurityFilterChain securityFilterChain(HttpSecurity http, JWTFilter jwtFilter) throws Exception {
         return http
                 .authorizeHttpRequests(authorize -> authorize
                         .dispatcherTypeMatchers(jakarta.servlet.DispatcherType.ERROR).permitAll()
                         .requestMatchers(org.springframework.http.HttpMethod.POST,
-                                "/auth/login", "/auth/refresh", "/auth/logout").permitAll()
+                                "/auth/login", "/auth/register", "/auth/refresh", "/auth/logout").permitAll()
                         .requestMatchers("/", "/index.html", "/css/**", "/js/**", "/images/**", "/favicon.ico")
                         .permitAll()
                         .requestMatchers("/docs/**").permitAll()
@@ -46,10 +34,5 @@ public class SecurityConfiguration {
                 .addFilterAfter(jwtFilter, BasicAuthenticationFilter.class)
                 .sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
                 .build();
-    }
-
-    @Bean
-    public RoleHierarchy roleHierarchy() {
-        return authenticationService.loadRoleHierarchy();
     }
 }

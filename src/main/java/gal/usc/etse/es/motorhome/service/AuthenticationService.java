@@ -1,33 +1,34 @@
 package gal.usc.etse.es.motorhome.service;
 
 import gal.usc.etse.es.motorhome.exception.InvalidRefreshTokenException;
-import gal.usc.etse.es.motorhome.model.entity.RefreshToken;
-import gal.usc.etse.es.motorhome.model.dto.User;
+import gal.usc.etse.es.motorhome.model.dto.LoginRequest;
 import gal.usc.etse.es.motorhome.model.dto.TokenResponse;
+import gal.usc.etse.es.motorhome.model.dto.User;
+import gal.usc.etse.es.motorhome.model.entity.RefreshToken;
+import gal.usc.etse.es.motorhome.repository.RefreshTokenRepository;
+import gal.usc.etse.es.motorhome.repository.UserRepository;
 import io.jsonwebtoken.Claims;
 import io.jsonwebtoken.JwtException;
 import io.jsonwebtoken.Jwts;
+import java.security.KeyPair;
+import java.time.Duration;
+import java.time.Instant;
+import java.util.*;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
-import org.springframework.security.access.hierarchicalroles.RoleHierarchy;
-import org.springframework.security.access.hierarchicalroles.RoleHierarchyImpl;
 import org.springframework.security.authentication.AuthenticationManager;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.core.userdetails.UsernameNotFoundException;
 import org.springframework.stereotype.Service;
-
-import java.security.KeyPair;
-import java.time.Duration;
-import java.time.Instant;
-import java.util.*;
+import org.springframework.transaction.annotation.Transactional;
 
 @Service
 public class AuthenticationService {
     private final AuthenticationManager authenticationManager;
     private final KeyPair keyPair;
-    private final gal.usc.etse.es.motorhome.repository.UserRepository userRepository;
-    private final gal.usc.etse.es.motorhome.repository.RefreshTokenRepository refreshTokenRepository;
+    private final UserRepository userRepository;
+    private final RefreshTokenRepository refreshTokenRepository;
 
     @Value("${auth.jwt.ttl:PT15M}")
     private Duration tokenTTL;
@@ -39,18 +40,19 @@ public class AuthenticationService {
     public AuthenticationService(
             AuthenticationManager authenticationManager,
             KeyPair keyPair,
-            gal.usc.etse.es.motorhome.repository.UserRepository userRepository,
-            gal.usc.etse.es.motorhome.repository.RefreshTokenRepository refreshTokenRepository) {
+            UserRepository userRepository,
+            RefreshTokenRepository refreshTokenRepository) {
         this.authenticationManager = authenticationManager;
         this.keyPair = keyPair;
         this.userRepository = userRepository;
         this.refreshTokenRepository = refreshTokenRepository;
     }
 
-    public TokenResponse login(gal.usc.etse.es.motorhome.model.dto.LoginRequest request) {
+    @Transactional(readOnly = true)
+    public TokenResponse login(LoginRequest request) {
         Authentication auth = authenticationManager.authenticate(
                 UsernamePasswordAuthenticationToken.unauthenticated(request.email(), request.password()));
-        var user = userRepository.findByUsername(auth.getName())
+        var user = userRepository.findById(auth.getName())
                 .orElseThrow(() -> new UsernameNotFoundException(auth.getName()));
         User access = issueToken(user);
         RefreshToken refresh = newRefreshToken(user.getUsername());
@@ -70,10 +72,11 @@ public class AuthenticationService {
         return new User(user.getUsername(), token, user.getName());
     }
 
+    @Transactional(readOnly = true)
     public TokenResponse refresh(String refreshToken) {
         RefreshToken previous = refreshTokenRepository.findById(refreshToken)
                 .orElseThrow(InvalidRefreshTokenException::new);
-        var user = userRepository.findByUsername(previous.getUser())
+        var user = userRepository.findById(previous.getUser())
                 .orElseThrow(InvalidRefreshTokenException::new);
         User access = issueToken(user);
         RefreshToken replacement = newRefreshToken(user.getUsername());
@@ -96,6 +99,7 @@ public class AuthenticationService {
                 tokenTTL.toSeconds(), refreshTTL.toSeconds());
     }
 
+    @Transactional(readOnly = true)
     public User parseJWT(String token) throws JwtException {
         Claims claims = Jwts.parser()
                 .verifyWith(keyPair.getPublic())
@@ -104,17 +108,9 @@ public class AuthenticationService {
                 .getPayload();
 
         String username = claims.getSubject();
-        var user = userRepository.findByUsername(username);
-
-        if (user.isPresent()) {
-            return User.from(user.get());
-        } else {
-            throw new UsernameNotFoundException("Username not found");
-        }
-    }
-
-    public RoleHierarchy loadRoleHierarchy() {
-        // Roles removed: return empty hierarchy
-        return RoleHierarchyImpl.withRolePrefix("").build();
+        if (username == null) throw new UsernameNotFoundException("Username not found");
+        return userRepository.findById(username)
+                .map(User::from)
+                .orElseThrow(() -> new UsernameNotFoundException("Username not found"));
     }
 }

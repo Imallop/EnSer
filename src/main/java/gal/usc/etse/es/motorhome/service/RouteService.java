@@ -1,33 +1,33 @@
 package gal.usc.etse.es.motorhome.service;
 
 import gal.usc.etse.es.motorhome.exception.ResourceConflictException;
-import gal.usc.etse.es.motorhome.repository.PublicationRepository;
-import org.springframework.security.access.prepost.PreAuthorize;
-
 import gal.usc.etse.es.motorhome.exception.ResourceNotFoundException;
+import gal.usc.etse.es.motorhome.model.dto.PublicationResponse;
+import gal.usc.etse.es.motorhome.model.dto.RouteCalculationResponse;
+import gal.usc.etse.es.motorhome.model.dto.RouteDetailResponse;
+import gal.usc.etse.es.motorhome.model.dto.RouteGeometryResponse;
+import gal.usc.etse.es.motorhome.model.dto.RoutePreviewRequest;
 import gal.usc.etse.es.motorhome.model.dto.RouteRequest;
 import gal.usc.etse.es.motorhome.model.dto.RouteResponse;
+import gal.usc.etse.es.motorhome.model.dto.RouteWaypointResponse;
 import gal.usc.etse.es.motorhome.model.entity.Route;
+import gal.usc.etse.es.motorhome.model.entity.RouteWaypoint;
 import gal.usc.etse.es.motorhome.model.entity.User;
+import gal.usc.etse.es.motorhome.repository.PublicationRepository;
 import gal.usc.etse.es.motorhome.repository.RouteRepository;
 import gal.usc.etse.es.motorhome.repository.UserRepository;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotNull;
+import java.time.LocalDateTime;
+import java.util.Comparator;
+import java.util.Objects;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.validation.annotation.Validated;
-
-import java.time.LocalDateTime;
-import gal.usc.etse.es.motorhome.model.dto.RouteDetailResponse;
-import gal.usc.etse.es.motorhome.model.dto.RouteWaypointResponse;
-import gal.usc.etse.es.motorhome.model.dto.RouteGeometryResponse;
-import gal.usc.etse.es.motorhome.model.dto.PublicationResponse;
-import gal.usc.etse.es.motorhome.model.entity.RouteWaypoint;
-import java.util.Comparator;
 import tools.jackson.databind.ObjectMapper;
-import java.util.Objects;
 
 @Service
 @Validated
@@ -130,6 +130,13 @@ public class RouteService {
     public Page<PublicationResponse> publications(Long id, Pageable pageable) {
         requireRoute(id);
         return publications.findByRouteId(id, pageable).map(PublicationResponse::from);
+    }
+
+    public RouteCalculationResponse preview(RoutePreviewRequest request) {
+        // La vista previa calcula sobre una ruta en memoria. Solo guardar escribe en la base de datos.
+        Route draft = new Route();
+        applyOptions(draft, request.route());
+        return valhalla.calculatePoints(draft, request.points());
     }
 
     private void applyOptions(Route route, RouteRequest request) {

@@ -80,8 +80,54 @@ public class ProfileService {
         return motorbikes.findByOwnerUsername(username, pageable).map(MotorbikeResponse::from);
     }
 
+    @Transactional
+    public ProfileResponse photo(ProfilePhotoRequest request) {
+        PhotoValidation.validate(request.photo());
+        User user = requireUser(ResourceAccess.username());
+        user.setPhoto(request.photo());
+        return ProfileResponse.from(user);
+    }
+
+    public Page<ProfileResponse> followers(String username, Pageable pageable) {
+        requireUser(username);
+        return users.findFollowerProfiles(username, pageable).map(ProfileResponse::from);
+    }
+
+    public Page<ProfileResponse> following(String username, Pageable pageable) {
+        requireUser(username);
+        return users.findFollowingProfiles(username, pageable).map(ProfileResponse::from);
+    }
+
+    public FollowResponse followStatus(String username) {
+        User target = requireUser(username);
+        User viewer = requireUser(ResourceAccess.username());
+        return new FollowResponse(viewer.getFollowing().contains(target),
+                users.countFollowers(username), target.getFollowing().size());
+    }
+
+    @Transactional
+    public FollowResponse follow(String username, boolean follow) {
+        String viewer = ResourceAccess.username();
+        if (viewer.equals(username)) throw new BadRequestException("No puedes seguirte a ti mismo");
+        User user = users.findForUpdate(viewer)
+                .orElseThrow(() -> new ResourceNotFoundException("El usuario no existe"));
+        User target = requireUser(username);
+        if (follow) user.getFollowing().add(target);
+        else user.getFollowing().remove(target);
+        users.flush();
+        return followStatus(username);
+    }
+
+    public Page<PublicationResponse> feed(Pageable pageable) {
+        return publications.findFollowing(ResourceAccess.username(), pageable).map(PublicationResponse::from);
+    }
+
+    public Page<RouteResponse> followingRoutes(Pageable pageable) {
+        return routes.findFollowing(ResourceAccess.username(), pageable).map(RouteResponse::from);
+    }
+
     private User requireUser(String username) {
-        return users.findByUsername(username)
+        return users.findById(username)
                 .orElseThrow(() -> new ResourceNotFoundException("El usuario no existe"));
     }
 }

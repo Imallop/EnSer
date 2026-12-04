@@ -38,6 +38,10 @@ public class Publication {
     @JoinColumn(name = "route_id")
     private Route route;
 
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "motorbike_id")
+    private Motorbike motorbike;
+
     @Column(nullable = false)
     private String title;
 

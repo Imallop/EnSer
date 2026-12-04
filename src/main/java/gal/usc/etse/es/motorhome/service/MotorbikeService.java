@@ -1,6 +1,7 @@
 package gal.usc.etse.es.motorhome.service;
 
 import org.springframework.security.access.prepost.PreAuthorize;
+import gal.usc.etse.es.motorhome.repository.PublicationRepository;
 
 import gal.usc.etse.es.motorhome.exception.ResourceNotFoundException;
 import gal.usc.etse.es.motorhome.model.dto.MotorbikeRequest;
@@ -24,10 +25,13 @@ import org.springframework.validation.annotation.Validated;
 public class MotorbikeService {
     private final MotorbikeRepository motorbikes;
     private final UserRepository users;
+    private final PublicationRepository publications;
 
-    public MotorbikeService(MotorbikeRepository motorbikes, UserRepository users) {
+    public MotorbikeService(MotorbikeRepository motorbikes, UserRepository users,
+            PublicationRepository publications) {
         this.motorbikes = motorbikes;
         this.users = users;
+        this.publications = publications;
     }
 
     @Transactional
@@ -63,8 +67,10 @@ public class MotorbikeService {
 
     @Transactional
     public void delete(@NotNull Long id) {
-        Motorbike motorbike = requireMotorbike(id);
+        Motorbike motorbike = motorbikes.findForUpdate(id)
+                .orElseThrow(() -> new ResourceNotFoundException("La moto no existe"));
         ResourceAccess.requireOwner(motorbike.getOwner().getUsername());
+        publications.detachMotorbike(id);
         motorbikes.delete(motorbike);
     }
 

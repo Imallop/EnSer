@@ -11,7 +11,8 @@ public record PublicationResponse(
         String title,
         String content,
         byte[] photo,
-        LocalDateTime createdAt) {
+        LocalDateTime createdAt,
+        PublicationMotorbikeResponse motorbike) {
 
     public static PublicationResponse from(Publication publication) {
         Long routeId = publication.getRoute() != null ? publication.getRoute().getId() : null;
@@ -22,6 +23,7 @@ public record PublicationResponse(
                 publication.getTitle(),
                 publication.getContent(),
                 publication.getPhoto(),
-                publication.getCreatedAt());
+                publication.getCreatedAt(),
+                publication.getMotorbike() == null ? null : PublicationMotorbikeResponse.from(publication.getMotorbike()));
     }
 }

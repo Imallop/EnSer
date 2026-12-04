@@ -31,7 +31,7 @@ class AuthenticationServiceTest {
         ReflectionTestUtils.setField(service, "refreshTTL", Duration.ofDays(14));
         when(manager.authenticate(any())).thenReturn(
                 UsernamePasswordAuthenticationToken.authenticated("ana", null, List.of()));
-        when(users.findByUsername("ana")).thenReturn(Optional.of(
+        when(users.findById("ana")).thenReturn(Optional.of(
                 new User("ana", "hash", "Nombre real", "ana@example.test")));
         var response = service.login(new LoginRequest("ana@example.test", "password"));
         var claims = Jwts.parser().verifyWith(keys.getPublic()).build()
