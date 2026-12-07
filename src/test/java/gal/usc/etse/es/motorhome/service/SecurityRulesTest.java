@@ -19,11 +19,13 @@ class SecurityRulesTest {
     final UserRepository users = mock(UserRepository.class);
     final RouteRepository routes = mock(RouteRepository.class);
     final PublicationRepository publications = mock(PublicationRepository.class);
+    final SavedRouteRepository savedRoutes = mock(SavedRouteRepository.class);
     final CommentRepository comments = mock(CommentRepository.class);
     final RouteWaypointRepository waypoints = mock(RouteWaypointRepository.class);
     final PlaceService places = mock(PlaceService.class);
-    final RouteService routeService = new RouteService(routes, users, publications, mock(ValhallaService.class), new tools.jackson.databind.ObjectMapper());
-    final PublicationService publicationService = new PublicationService(publications, users, routes, mock(gal.usc.etse.es.motorhome.repository.MotorbikeRepository.class));
+    final RouteService routeService = new RouteService(routes, users, publications, savedRoutes, mock(ValhallaService.class), new tools.jackson.databind.ObjectMapper());
+    final PublicationService publicationService = new PublicationService(publications, users, routes,
+            mock(gal.usc.etse.es.motorhome.repository.MotorbikeRepository.class), mock(SavedPublicationRepository.class));
     final CommentService commentService = new CommentService(comments, users, publications);
     final RouteWaypointService waypointService = new RouteWaypointService(routes, waypoints, places, mock(org.springframework.jdbc.core.JdbcTemplate.class));
     final gal.usc.etse.es.motorhome.model.entity.User ana = new gal.usc.etse.es.motorhome.model.entity.User("ana", "hash", "Ana", "ana@example.test");
@@ -94,6 +96,7 @@ class SecurityRulesTest {
         route.setOwner(ana); when(publications.findByRouteId(1L)).thenReturn(List.of(publication));
         routeService.delete(1L);
         assertNull(publication.getRoute()); verify(routes).delete(route); verify(publications, never()).delete(any());
+        verify(savedRoutes).deleteByRouteId(1L);
     }
     @Test void onlyAuthorCanEditAndDeletePublication() {
         assertThrows(AccessDeniedException.class, () -> publicationService.update(2L, new PublicationRequest(null, "Otra", "Texto", null)));

@@ -15,6 +15,7 @@ import gal.usc.etse.es.motorhome.model.entity.RouteWaypoint;
 import gal.usc.etse.es.motorhome.model.entity.User;
 import gal.usc.etse.es.motorhome.repository.PublicationRepository;
 import gal.usc.etse.es.motorhome.repository.RouteRepository;
+import gal.usc.etse.es.motorhome.repository.SavedRouteRepository;
 import gal.usc.etse.es.motorhome.repository.UserRepository;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotNull;
@@ -37,13 +38,16 @@ public class RouteService {
     private final RouteRepository routes;
     private final UserRepository users;
     private final PublicationRepository publications;
+    private final SavedRouteRepository savedRoutes;
     private final ValhallaService valhalla;
     private final ObjectMapper mapper;
 
-    public RouteService(RouteRepository routes, UserRepository users, PublicationRepository publications, ValhallaService valhalla, ObjectMapper mapper) {
+    public RouteService(RouteRepository routes, UserRepository users, PublicationRepository publications,
+            SavedRouteRepository savedRoutes, ValhallaService valhalla, ObjectMapper mapper) {
         this.routes = routes;
         this.users = users;
         this.publications = publications;
+        this.savedRoutes = savedRoutes;
         this.valhalla = valhalla;
         this.mapper = mapper;
     }
@@ -95,6 +99,7 @@ public class RouteService {
         Route route = requireRouteForUpdate(id);
         ResourceAccess.requireOwner(route.getOwner().getUsername());
         publications.findByRouteId(id).forEach(publication -> publication.setRoute(null));
+        savedRoutes.deleteByRouteId(id);
         routes.delete(route);
     }
 

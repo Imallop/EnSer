@@ -28,6 +28,69 @@ test('una publicación escapa texto ajeno y bloquea fotos con formatos activos',
   assert.ok(html.includes('&lt;script&gt;'));assert.ok(!html.includes('<script>'));assert.ok(!html.includes('post-photo'));
   assert.ok(a.context.photoUrl('/9j/AAAA').startsWith('data:image/jpeg;base64,'));
 });
+test('publicaciones con y sin ruta pueden guardarse por separado',()=>{
+  const a=app();
+  const routePost={id:12,authorUsername:'bea',title:'Ruta',content:'Salida',createdAt:'2026-01-01',routeId:5};
+  const plainPost={...routePost,id:13,routeId:null};
+  assert.ok(a.context.postCard(routePost).includes('data-action="save-publication"'));
+  assert.ok(a.context.postCard(plainPost).includes('data-action="save-publication"'));
+  assert.ok(a.context.postCard(routePost,true).includes('data-action="remove-saved-publication"'));
+});
+test('el feed muestra Guardar publicación aunque no tenga ruta y no guarda la ruta implícitamente',async()=>{
+  const a=app(),posts=[
+    {id:12,authorUsername:'bea',title:'Ruta',content:'Salida',createdAt:'2026-01-01',routeId:5},
+    {id:13,authorUsername:'bea',title:'Publicación',content:'Sin ruta',createdAt:'2026-01-01',routeId:null}
+  ];
+  const target={innerHTML:'',insertAdjacentHTML(_position,html){this.html=html;}};
+  a.elements.set('#feedItems',target);
+  a.context.api=async()=>({content:posts,page:{totalPages:1}});
+  a.context.addMore=()=>{};
+  a.context.observeRoutePreviews=()=>{};
+
+  await a.context.loadFeed(0);
+
+  assert.equal((target.html.match(/data-action="save-publication"/g)||[]).length,2);
+  assert.equal((target.html.match(/data-action="remove-saved-publication"/g)||[]).length,0);
+});
+test('guardar una publicación, vinculada o no, usa solo su endpoint',async()=>{
+  const a=app(),calls=[];
+  a.context.api=async(url,options)=>{calls.push([url,options.method]);};
+  const button={dataset:{action:'save-publication',id:'12'},innerHTML:''};
+  await a.context.runAction(button);
+  assert.deepEqual(calls,[['/users/me/saved-publications/12','PUT']]);
+  assert.equal(button.dataset.action,'remove-saved-publication');
+  assert.ok(button.innerHTML.includes('Quitar de publicaciones guardadas'));
+});
+test('guardar una ruta usa una asociación independiente de la publicación',async()=>{
+  const a=app(),calls=[];
+  a.context.api=async(url,options)=>{calls.push([url,options.method]);};
+  const button={dataset:{action:'save-route-bookmark',id:'5'},innerHTML:''};
+  await a.context.runAction(button);
+  assert.deepEqual(calls,[['/users/me/saved-routes/5','PUT']]);
+  assert.equal(button.dataset.action,'remove-saved-route');
+  assert.ok(button.innerHTML.includes('Quitar de rutas guardadas'));
+});
+test('retirar una ruta guardada no modifica las publicaciones guardadas',async()=>{
+  const a=app(),calls=[];
+  a.context.api=async(url,options)=>{calls.push([url,options.method]);};
+  const button={dataset:{action:'remove-saved-route',id:'5'},innerHTML:''};
+  await a.context.runAction(button);
+  assert.deepEqual(calls,[['/users/me/saved-routes/5','DELETE']]);
+  assert.equal(button.dataset.action,'save-route-bookmark');
+});
+test('las tarjetas de ruta muestran guardar rutas y la lista guardada permite retirarlas',()=>{
+  const a=app(),route={id:5,ownerUsername:'bea',name:'Costa',privateRoute:false};
+  assert.ok(a.context.routeCard(route).includes('data-action="save-route-bookmark"'));
+  assert.ok(a.context.routeCard(route,true).includes('data-action="remove-saved-route"'));
+});
+test('retirar una publicación guardada usa DELETE y vuelve a mostrar la opción de guardar',async()=>{
+  const a=app(),calls=[];
+  a.context.api=async(url,options)=>{calls.push([url,options.method]);};
+  const button={dataset:{action:'remove-saved-publication',id:'12'},innerHTML:''};
+  await a.context.runAction(button);
+  assert.deepEqual(calls,[['/users/me/saved-publications/12','DELETE']]);
+  assert.equal(button.dataset.action,'save-publication');
+});
 test('la propuesta circular mantiene exactamente la salida como destino',()=>{
   const a=app();a.run("routeDraft.waypoints=[{lat:42.8,lng:-8.5,name:'Origen',type:'PASS_THROUGH'}]");
   a.context.generateLoop();

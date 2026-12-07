@@ -1,6 +1,10 @@
 package gal.usc.etse.es.motorhome.service;
 
 import gal.usc.etse.es.motorhome.model.dto.*;
+import gal.usc.etse.es.motorhome.model.entity.Publication;
+import gal.usc.etse.es.motorhome.model.entity.Route;
+import gal.usc.etse.es.motorhome.model.entity.SavedPublication;
+import gal.usc.etse.es.motorhome.model.entity.SavedRoute;
 import gal.usc.etse.es.motorhome.model.entity.User;
 import gal.usc.etse.es.motorhome.repository.*;
 import gal.usc.etse.es.motorhome.exception.*;
@@ -20,7 +24,9 @@ class ProfileServiceTest {
     final MotorbikeRepository bikes=mock(MotorbikeRepository.class);
     final PasswordEncoder passwords=mock(PasswordEncoder.class);
     final RefreshTokenRepository tokens=mock(RefreshTokenRepository.class);
-    final ProfileService service=new ProfileService(users,publications,routes,bikes,passwords,tokens);
+    final SavedPublicationRepository savedPublications=mock(SavedPublicationRepository.class);
+    final SavedRouteRepository savedRoutes=mock(SavedRouteRepository.class);
+    final ProfileService service=new ProfileService(users,publications,routes,bikes,passwords,tokens,savedPublications,savedRoutes);
     final User ana=new User("ana","hash","Ana","private@example.test");
     final Pageable page=PageRequest.of(0,12);
     @BeforeEach void setup(){
@@ -79,6 +85,98 @@ class ProfileServiceTest {
         when(routes.findFollowing("ana",page)).thenReturn(Page.empty());
         assertTrue(service.followingRoutes(page).isEmpty());
         verify(routes).findFollowing("ana",page);
+    }
+    @Test void savesPublicationsForTheAuthenticatedUserAndIsIdempotent(){
+        Route route=new Route();
+        Publication publication=new Publication(ana,route,"Salida","Texto",null,java.time.LocalDateTime.now());
+        publication.setId(8L);
+        when(users.findForUpdate("ana")).thenReturn(Optional.of(ana));
+        when(publications.findById(8L)).thenReturn(Optional.of(publication));
+        when(savedPublications.findByUserUsernameAndPublicationId("ana",8L)).thenReturn(Optional.empty());
+
+        service.savePublication(8L);
+        var saved=org.mockito.ArgumentCaptor.forClass(SavedPublication.class);
+        verify(savedPublications).save(saved.capture());
+        assertSame(ana,saved.getValue().getUser());
+        assertSame(publication,saved.getValue().getPublication());
+        assertNotNull(saved.getValue().getSavedAt());
+
+        when(savedPublications.findByUserUsernameAndPublicationId("ana",8L))
+                .thenReturn(Optional.of(saved.getValue()));
+        service.savePublication(8L);
+        verify(savedPublications).save(any(SavedPublication.class));
+    }
+    @Test void canSavePublicationWithoutSavingItsRoute(){
+        Publication publication=new Publication(ana,null,"Salida","Texto",null,java.time.LocalDateTime.now());
+        when(users.findForUpdate("ana")).thenReturn(Optional.of(ana));
+        when(publications.findById(9L)).thenReturn(Optional.of(publication));
+        when(savedPublications.findByUserUsernameAndPublicationId("ana",9L)).thenReturn(Optional.empty());
+
+        service.savePublication(9L);
+
+        var saved=org.mockito.ArgumentCaptor.forClass(SavedPublication.class);
+        verify(savedPublications).save(saved.capture());
+        assertSame(publication,saved.getValue().getPublication());
+        verifyNoInteractions(savedRoutes);
+    }
+    @Test void savedPublicationsArePagedAndUseTheAuthenticatedUsersList(){
+        Publication publication=new Publication(ana,new Route(),"Salida","Texto",null,java.time.LocalDateTime.now());
+        publication.setId(10L);
+        SavedPublication saved=new SavedPublication();saved.setPublication(publication);
+        when(savedPublications.findByUserUsernameOrderBySavedAtDesc("ana",page))
+                .thenReturn(new PageImpl<>(List.of(saved),page,1));
+        assertEquals(10L,service.savedPublications(page).getContent().get(0).id());
+        verify(savedPublications).findByUserUsernameOrderBySavedAtDesc("ana",page);
+    }
+    @Test void removingSavedPublicationUsesOnlyTheAuthenticatedUsersAssociation(){
+        when(users.findForUpdate("ana")).thenReturn(Optional.of(ana));
+        service.removeSavedPublication(11L);
+        verify(savedPublications).deleteByUserUsernameAndPublicationId("ana",11L);
+    }
+    @Test void savesRoutesIndependentlyAndIsIdempotent(){
+        User bruno=new User("bruno","hash","Bruno","bruno@example.test");
+        Route route=new Route(bruno,"Costa",null,null,java.time.LocalDateTime.now());
+        route.setId(12L);
+        when(users.findForUpdate("ana")).thenReturn(Optional.of(ana));
+        when(routes.findById(12L)).thenReturn(Optional.of(route));
+        when(savedRoutes.findByUserUsernameAndRouteId("ana",12L)).thenReturn(Optional.empty());
+
+        service.saveRoute(12L);
+
+        var saved=org.mockito.ArgumentCaptor.forClass(SavedRoute.class);
+        verify(savedRoutes).save(saved.capture());
+        assertSame(route,saved.getValue().getRoute());
+        assertSame(ana,saved.getValue().getUser());
+        assertNotNull(saved.getValue().getSavedAt());
+        when(savedRoutes.findByUserUsernameAndRouteId("ana",12L)).thenReturn(Optional.of(saved.getValue()));
+        service.saveRoute(12L);
+        verify(savedRoutes).save(any(SavedRoute.class));
+    }
+    @Test void cannotSaveAnotherUsersPrivateRoute(){
+        Route route=new Route(new User("bruno","hash","Bruno","bruno@example.test"),
+                "Privada",null,null,java.time.LocalDateTime.now());
+        route.setPrivateRoute(true);
+        when(users.findForUpdate("ana")).thenReturn(Optional.of(ana));
+        when(routes.findById(13L)).thenReturn(Optional.of(route));
+
+        assertThrows(ResourceNotFoundException.class,()->service.saveRoute(13L));
+        verify(savedRoutes,never()).save(any());
+    }
+    @Test void savedRoutesArePagedAndUseTheAuthenticatedUsersList(){
+        Route route=new Route(ana,"Costa",null,null,java.time.LocalDateTime.now());
+        route.setId(14L);
+        SavedRoute saved=new SavedRoute();saved.setRoute(route);
+        when(savedRoutes.findVisibleByUserUsername("ana",page))
+                .thenReturn(new PageImpl<>(List.of(saved),page,1));
+
+        assertEquals(14L,service.savedRoutes(page).getContent().get(0).id());
+        verify(savedRoutes).findVisibleByUserUsername("ana",page);
+        verifyNoInteractions(savedPublications);
+    }
+    @Test void removingSavedRouteUsesOnlyTheAuthenticatedUsersAssociation(){
+        when(users.findForUpdate("ana")).thenReturn(Optional.of(ana));
+        service.removeSavedRoute(15L);
+        verify(savedRoutes).deleteByUserUsernameAndRouteId("ana",15L);
     }
     @Test void connectionListsArePagedAndUseRequestedProfile(){
         when(users.findFollowerProfiles("ana",page)).thenReturn(new PageImpl<>(List.of(ana)));

@@ -3,8 +3,13 @@ package gal.usc.etse.es.motorhome.service;
 import gal.usc.etse.es.motorhome.exception.BadRequestException;
 import gal.usc.etse.es.motorhome.exception.ResourceNotFoundException;
 import gal.usc.etse.es.motorhome.model.dto.*;
+import gal.usc.etse.es.motorhome.model.entity.Publication;
+import gal.usc.etse.es.motorhome.model.entity.SavedPublication;
+import gal.usc.etse.es.motorhome.model.entity.SavedRoute;
+import gal.usc.etse.es.motorhome.model.entity.Route;
 import gal.usc.etse.es.motorhome.model.entity.User;
 import gal.usc.etse.es.motorhome.repository.*;
+import java.time.LocalDateTime;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.security.access.prepost.PreAuthorize;
@@ -22,15 +27,20 @@ public class ProfileService {
     private final MotorbikeRepository motorbikes;
     private final PasswordEncoder passwords;
     private final RefreshTokenRepository refreshTokens;
+    private final SavedPublicationRepository savedPublications;
+    private final SavedRouteRepository savedRoutes;
 
     public ProfileService(UserRepository users, PublicationRepository publications, RouteRepository routes,
-            MotorbikeRepository motorbikes, PasswordEncoder passwords, RefreshTokenRepository refreshTokens) {
+            MotorbikeRepository motorbikes, PasswordEncoder passwords, RefreshTokenRepository refreshTokens,
+            SavedPublicationRepository savedPublications, SavedRouteRepository savedRoutes) {
         this.users = users;
         this.publications = publications;
         this.routes = routes;
         this.motorbikes = motorbikes;
         this.passwords = passwords;
         this.refreshTokens = refreshTokens;
+        this.savedPublications = savedPublications;
+        this.savedRoutes = savedRoutes;
     }
 
     public Page<ProfileResponse> search(String query, Pageable pageable) {
@@ -68,6 +78,67 @@ public class ProfileService {
     public Page<PublicationResponse> publications(String username, Pageable pageable) {
         requireUser(username);
         return publications.findByAuthorUsername(username, pageable).map(PublicationResponse::from);
+    }
+
+    public Page<PublicationResponse> savedPublications(Pageable pageable) {
+        return savedPublications.findByUserUsernameOrderBySavedAtDesc(ResourceAccess.username(), pageable)
+                .map(saved -> PublicationResponse.from(saved.getPublication()));
+    }
+
+    public Page<RouteResponse> savedRoutes(Pageable pageable) {
+        return savedRoutes.findVisibleByUserUsername(ResourceAccess.username(), pageable)
+                .map(saved -> RouteResponse.from(saved.getRoute()));
+    }
+
+    @Transactional
+    public void savePublication(Long publicationId) {
+        String username = ResourceAccess.username();
+        User user = users.findForUpdate(username)
+                .orElseThrow(() -> new ResourceNotFoundException("El usuario no existe"));
+        Publication publication = publications.findById(publicationId)
+                .orElseThrow(() -> new ResourceNotFoundException("La publicación no existe"));
+        if (savedPublications.findByUserUsernameAndPublicationId(username, publicationId).isPresent()) return;
+
+        SavedPublication saved = new SavedPublication();
+        saved.setUser(user);
+        saved.setPublication(publication);
+        saved.setSavedAt(LocalDateTime.now());
+        savedPublications.save(saved);
+    }
+
+    @Transactional
+    public void saveRoute(Long routeId) {
+        String username = ResourceAccess.username();
+        User user = users.findForUpdate(username)
+                .orElseThrow(() -> new ResourceNotFoundException("El usuario no existe"));
+        Route route = routes.findById(routeId)
+                .orElseThrow(() -> new ResourceNotFoundException("La ruta no existe"));
+        if (Boolean.TRUE.equals(route.getPrivateRoute()) && !route.getOwner().getUsername().equals(username)) {
+            throw new ResourceNotFoundException("La ruta no existe");
+        }
+        if (savedRoutes.findByUserUsernameAndRouteId(username, routeId).isPresent()) return;
+
+        SavedRoute saved = new SavedRoute();
+        saved.setUser(user);
+        saved.setRoute(route);
+        saved.setSavedAt(LocalDateTime.now());
+        savedRoutes.save(saved);
+    }
+
+    @Transactional
+    public void removeSavedPublication(Long publicationId) {
+        String username = ResourceAccess.username();
+        users.findForUpdate(username)
+                .orElseThrow(() -> new ResourceNotFoundException("El usuario no existe"));
+        savedPublications.deleteByUserUsernameAndPublicationId(username, publicationId);
+    }
+
+    @Transactional
+    public void removeSavedRoute(Long routeId) {
+        String username = ResourceAccess.username();
+        users.findForUpdate(username)
+                .orElseThrow(() -> new ResourceNotFoundException("El usuario no existe"));
+        savedRoutes.deleteByUserUsernameAndRouteId(username, routeId);
     }
 
     public Page<RouteResponse> routes(String username, Pageable pageable) {

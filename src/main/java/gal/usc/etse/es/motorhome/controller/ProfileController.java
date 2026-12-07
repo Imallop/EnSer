@@ -100,6 +100,41 @@ public class ProfileController {
         return profiles.publications(username, pageable);
     }
 
+    @GetMapping("/me/saved-publications")
+    public Page<PublicationResponse> savedPublications(
+            @PageableDefault(size = 12) Pageable pageable) {
+        return profiles.savedPublications(pageable);
+    }
+
+    @PutMapping("/me/saved-publications/{publicationId}")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void savePublication(@PathVariable Long publicationId) {
+        profiles.savePublication(publicationId);
+    }
+
+    @DeleteMapping("/me/saved-publications/{publicationId}")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void removeSavedPublication(@PathVariable Long publicationId) {
+        profiles.removeSavedPublication(publicationId);
+    }
+
+    @GetMapping("/me/saved-routes")
+    public Page<RouteResponse> savedRoutes(@PageableDefault(size = 12) Pageable pageable) {
+        return profiles.savedRoutes(pageable);
+    }
+
+    @PutMapping("/me/saved-routes/{routeId}")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void saveRoute(@PathVariable Long routeId) {
+        profiles.saveRoute(routeId);
+    }
+
+    @DeleteMapping("/me/saved-routes/{routeId}")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void removeSavedRoute(@PathVariable Long routeId) {
+        profiles.removeSavedRoute(routeId);
+    }
+
     @GetMapping("/{username}/routes")
     public Page<RouteResponse> routes(@PathVariable String username,
             @PageableDefault(size = 12, sort = "id", direction = Sort.Direction.DESC) Pageable pageable) {

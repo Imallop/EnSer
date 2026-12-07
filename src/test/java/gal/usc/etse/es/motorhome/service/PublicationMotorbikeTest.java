@@ -18,7 +18,8 @@ class PublicationMotorbikeTest {
     final UserRepository users=mock(UserRepository.class);
     final RouteRepository routes=mock(RouteRepository.class);
     final MotorbikeRepository bikes=mock(MotorbikeRepository.class);
-    final PublicationService service=new PublicationService(publications,users,routes,bikes);
+    final SavedPublicationRepository savedPublications=mock(SavedPublicationRepository.class);
+    final PublicationService service=new PublicationService(publications,users,routes,bikes,savedPublications);
     final MotorbikeService garage=new MotorbikeService(bikes,users,publications);
     final User ana=new User("ana","hash","Ana","a@example.test");
     final Motorbike bike=new Motorbike(ana,"Honda","CB500",2020);
@@ -51,6 +52,12 @@ class PublicationMotorbikeTest {
         verify(publications,never()).save(any());
     }
     @Test void missingBikeIs404(){assertThrows(ResourceNotFoundException.class,()->service.create(request(99L)));}
+    @Test void deletingPublicationAlsoRemovesItsSavedReferences(){
+        service.delete(1L);
+        var order=inOrder(savedPublications,publications);
+        order.verify(savedPublications).deleteByPublicationId(1L);
+        order.verify(publications).delete(post);
+    }
     @Test void deleteDetachesPublicationsBeforeDeletingBike(){
         garage.delete(7L);
         var order=inOrder(publications,bikes);order.verify(publications).detachMotorbike(7L);order.verify(bikes).delete(bike);

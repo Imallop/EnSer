@@ -25,6 +25,7 @@ class RouteMappingTest {
             assertNotNull(repositories.getRepository(PlaceRepository.class));
             assertNotNull(repositories.getRepository(RouteWaypointRepository.class));
             assertNotNull(repositories.getRepository(RouteRepository.class));
+            assertNotNull(repositories.getRepository(SavedRouteRepository.class));
             assertNotNull(repositories.getRepository(CommentRepository.class));
             assertNotNull(repositories.getRepository(PublicationRepository.class));
         } finally { factory.destroy(); }

@@ -68,6 +68,34 @@ class ProfileEndpointsTest {
                 .andExpect(status().isOk()).andExpect(jsonPath("$.username").value("bea"))
                 .andExpect(jsonPath("$.email").doesNotExist()).andExpect(jsonPath("$.password").doesNotExist());
     }
+    @Test void savedPublicationEndpointsRequireAuthenticationAndUseCurrentProfileService() throws Exception {
+        when(profiles.savedPublications(any())).thenReturn(
+                org.springframework.data.domain.Page.empty(org.springframework.data.domain.PageRequest.of(0,12)));
+        mvc.perform(get("/users/me/saved-publications")).andExpect(status().isUnauthorized());
+        mvc.perform(get("/users/me/saved-publications").header("Authorization","Bearer valid"))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.content").isArray());
+        mvc.perform(put("/users/me/saved-publications/7").header("Authorization","Bearer valid"))
+                .andExpect(status().isNoContent());
+        mvc.perform(delete("/users/me/saved-publications/7").header("Authorization","Bearer valid"))
+                .andExpect(status().isNoContent());
+        verify(profiles).savedPublications(any());
+        verify(profiles).savePublication(7L);
+        verify(profiles).removeSavedPublication(7L);
+    }
+    @Test void savedRouteEndpointsRequireAuthenticationAndUseCurrentProfileService() throws Exception {
+        when(profiles.savedRoutes(any())).thenReturn(
+                org.springframework.data.domain.Page.empty(org.springframework.data.domain.PageRequest.of(0,12)));
+        mvc.perform(get("/users/me/saved-routes")).andExpect(status().isUnauthorized());
+        mvc.perform(get("/users/me/saved-routes").header("Authorization","Bearer valid"))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.content").isArray());
+        mvc.perform(put("/users/me/saved-routes/7").header("Authorization","Bearer valid"))
+                .andExpect(status().isNoContent());
+        mvc.perform(delete("/users/me/saved-routes/7").header("Authorization","Bearer valid"))
+                .andExpect(status().isNoContent());
+        verify(profiles).savedRoutes(any());
+        verify(profiles).saveRoute(7L);
+        verify(profiles).removeSavedRoute(7L);
+    }
     @Test void invalidProfileAndPasswordAreRejected() throws Exception {
         mvc.perform(put("/users/me").header("Authorization","Bearer valid")
                 .contentType("application/json").content("{\"name\":\"\"}"))

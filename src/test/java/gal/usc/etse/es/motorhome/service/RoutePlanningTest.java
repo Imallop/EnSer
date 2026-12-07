@@ -21,11 +21,12 @@ class RoutePlanningTest {
     final SavedPlaceRepository saved = mock(SavedPlaceRepository.class);
     final UserRepository users = mock(UserRepository.class);
     final PublicationRepository publications = mock(PublicationRepository.class);
+    final SavedRouteRepository savedRoutes = mock(SavedRouteRepository.class);
     final JdbcTemplate jdbc = mock(JdbcTemplate.class);
     final PlaceService places = new PlaceService(locations, saved, points, routes, users, jdbc);
     final RouteWaypointService waypoints = new RouteWaypointService(routes, points, places, jdbc);
     final ValhallaService valhalla = mock(ValhallaService.class);
-    final RouteService service = new RouteService(routes, users, publications, valhalla, new ObjectMapper());
+    final RouteService service = new RouteService(routes, users, publications, savedRoutes, valhalla, new ObjectMapper());
     final gal.usc.etse.es.motorhome.model.entity.User ana = new gal.usc.etse.es.motorhome.model.entity.User("ana", "hash", "Ana", "a@test.example");
     Route route;
     SavedPlace place;

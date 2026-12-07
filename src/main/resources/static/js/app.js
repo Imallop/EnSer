@@ -118,6 +118,7 @@ const icons = {
  logout:'<path d="M10 3H4v18h6M10 12h11m-4-4 4 4-4 4"/>',
  trash:'<path d="M3 6h18M9 6V3h6v3M5 6l1 15h12l1-15M10 10v7m4-7v7"/>',
  check:'<path d="m4 12 5 5L20 6"/>', heart:'<path d="M20 5c-3-3-7-1-8 1-1-2-5-4-8-1-5 5 8 15 8 15S25 10 20 5Z"/>',
+ bookmark:'<path d="M6 4h12v17l-6-4-6 4z"/>',
  clock:'<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>'
 };
 function icon(name) { return `<svg class="icon" viewBox="0 0 24 24" aria-hidden="true">${icons[name] || icons.route}</svg>`; }
@@ -186,16 +187,16 @@ function photoUrl(photo) {
   let mime=photo.startsWith('/9j/')?'image/jpeg':photo.startsWith('iVBOR')?'image/png':photo.startsWith('UklGR')?'image/webp':null;
   return mime ? `data:${mime};base64,${photo}` : '';
 }
-function postCard(post) {
+function postCard(post, saved=false) {
   const image=photoUrl(post.photo);
   const bike=post.motorbike;
   const bikeCard=bike?`<a class="post-bike" href="#moto/${bike.id}">${photoUrl(bike.photo)?`<img src="${photoUrl(bike.photo)}" alt="${escapeHtml(bike.brand+' '+bike.model)}" loading="lazy">`:icon('bike')}<span><small>${t('Moto de la salida')}</small><b data-user-text>${escapeHtml(bike.brand)} ${escapeHtml(bike.model)}</b>${bike.year?`<small>${bike.year}</small>`:''}</span>${icon('arrow')}</a>`:'';
   const route=post.routeId?`<div class="post-slide route-art"><div class="route-preview-map" data-route-preview="${post.routeId}" data-preview-state="pending" aria-hidden="true"></div><span class="route-preview-status">${t('Cargando mapa…')}</span><a class="route-preview-link" href="#ruta/${post.routeId}" aria-label="${t('Ver ruta')}"></a><a class="route-preview-attribution" href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer">© OpenStreetMap</a></div>`:'';
   const media=image||route?`<div class="post-gallery">${image&&route?`<button class="gallery-prev" data-action="post-slide" data-step="-1" aria-label="Anterior">‹</button><button class="gallery-next" data-action="post-slide" data-step="1" aria-label="Siguiente">›</button>`:''}<div class="post-slides" tabindex="0" aria-label="Foto y ruta">${image?`<div class="post-slide"><img class="post-photo" src="${image}" loading="lazy" alt="Fotografía de la publicación"></div>`:''}${route}</div></div>`:'';
-  return `<article class="post" data-post="${post.id}"><header class="post-head"><a class="avatar" href="#perfil/${encodeURIComponent(post.authorUsername)}">${escapeHtml(post.authorUsername?.charAt(0).toUpperCase())}</a><div class="meta"><a href="#perfil/${encodeURIComponent(post.authorUsername)}"><b data-user-text>@${escapeHtml(post.authorUsername)}</b></a><small>${date(post.createdAt)}</small></div>${own(post.authorUsername)?action('edit-post','Editar',`data-id="${post.id}"`,'small ghost'):''}</header><div class="post-body"><h3 data-user-text>${escapeHtml(post.title)}</h3><p data-user-text>${escapeHtml(post.content)}</p></div>${media}${post.routeId?`<a class="post-route" href="#ruta/${post.routeId}">${icon('route')}<span>${t('Ruta vinculada')} · #${post.routeId}</span>${icon('arrow')}</a>`:''}${bikeCard}<footer class="post-footer"><button data-action="comments" data-id="${post.id}">${icon('comment')}${t('Comentarios')}</button><button data-action="share" data-id="${post.id}">${icon('arrow')}${t('Compartir')}</button></footer><section class="post-comments" data-comments="${post.id}" hidden></section></article>`;
+  return `<article class="post" data-post="${post.id}"><header class="post-head"><a class="avatar" href="#perfil/${encodeURIComponent(post.authorUsername)}">${escapeHtml(post.authorUsername?.charAt(0).toUpperCase())}</a><div class="meta"><a href="#perfil/${encodeURIComponent(post.authorUsername)}"><b data-user-text>@${escapeHtml(post.authorUsername)}</b></a><small>${date(post.createdAt)}</small></div>${own(post.authorUsername)?action('edit-post','Editar',`data-id="${post.id}"`,'small ghost'):''}</header><div class="post-body"><h3 data-user-text>${escapeHtml(post.title)}</h3><p data-user-text>${escapeHtml(post.content)}</p></div>${media}${post.routeId?`<a class="post-route" href="#ruta/${post.routeId}">${icon('route')}<span>${t('Ruta vinculada')} · #${post.routeId}</span>${icon('arrow')}</a>`:''}${bikeCard}<footer class="post-footer">${action(saved?'remove-saved-publication':'save-publication',saved?'Quitar de publicaciones guardadas':'Guardar publicación',`data-id="${post.id}"`)}<button data-action="comments" data-id="${post.id}">${icon('comment')}${t('Comentarios')}</button><button data-action="share" data-id="${post.id}">${icon('arrow')}${t('Compartir')}</button></footer><section class="post-comments" data-comments="${post.id}" hidden></section></article>`;
 }
-function routeCard(route) {
-  return `<article class="card route-card"><div class="route-art"><div class="route-preview-map" ${route.calculated?`data-route-preview="${route.id}" data-preview-state="pending"`:''} aria-hidden="true"></div><span class="route-preview-status">${route.calculated?t('Cargando mapa…'):t('Sin calcular')}</span><a class="route-preview-link" href="#ruta/${route.id}" aria-label="${escapeHtml(t('Ver ruta')+': '+route.name)}"></a><span class="tag">${route.privateRoute?t('Privada'):t('Pública')}</span>${route.calculated?`<a class="route-preview-attribution" href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer">© OpenStreetMap</a>`:''}</div><div class="route-info"><h3 data-user-text>${escapeHtml(route.name)}</h3><p><a href="#perfil/${encodeURIComponent(route.ownerUsername)}" data-user-text>@${escapeHtml(route.ownerUsername)}</a></p><div class="route-meta"><span><strong>${distance(route.distanceKm)}</strong></span><span>${duration(route.durationSeconds)}</span></div><div class="actions"><a class="button" href="#ruta/${route.id}">${t('Ver ruta')} ↗</a>${own(route.ownerUsername)?`<a class="muted small" href="#editar/${route.id}">${t('Editar')}</a>${action('delete-route','Eliminar ruta',`data-id="${route.id}"`,'small danger')}`:''}</div></div></article>`;
+function routeCard(route, saved=false) {
+  return `<article class="card route-card"><div class="route-art"><div class="route-preview-map" ${route.calculated?`data-route-preview="${route.id}" data-preview-state="pending"`:''} aria-hidden="true"></div><span class="route-preview-status">${route.calculated?t('Cargando mapa…'):t('Sin calcular')}</span><a class="route-preview-link" href="#ruta/${route.id}" aria-label="${escapeHtml(t('Ver ruta')+': '+route.name)}"></a><span class="tag">${route.privateRoute?t('Privada'):t('Pública')}</span>${route.calculated?`<a class="route-preview-attribution" href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer">© OpenStreetMap</a>`:''}</div><div class="route-info"><h3 data-user-text>${escapeHtml(route.name)}</h3><p><a href="#perfil/${encodeURIComponent(route.ownerUsername)}" data-user-text>@${escapeHtml(route.ownerUsername)}</a></p><div class="route-meta"><span><strong>${distance(route.distanceKm)}</strong></span><span>${duration(route.durationSeconds)}</span></div><div class="actions"><a class="button" href="#ruta/${route.id}">${t('Ver ruta')} ↗</a>${action(saved?'remove-saved-route':'save-route-bookmark',saved?'Quitar de rutas guardadas':'Guardar ruta',`data-id="${route.id}"`,'small ghost')}${own(route.ownerUsername)?`<a class="muted small" href="#editar/${route.id}">${t('Editar')}</a>${action('delete-route','Eliminar ruta',`data-id="${route.id}"`,'small danger')}`:''}</div></div></article>`;
 }
 // Cada miniatura tiene su propio mapa; nunca sustituye al mapa del editor.
 const routePreviewMaps = new Map();
@@ -336,7 +337,7 @@ async function loadFeed(page,view=currentView) {
   if(view!==currentView)return;
   const target=$('#feedItems');if(!target)return;
   if(!page)target.innerHTML='';
-  target.insertAdjacentHTML('beforeend',data.content.length?data.content.map(postCard).join(''):empty('La primera historia puede ser la tuya.','Publica una foto, cuenta una salida o comparte una ruta.',action('compose','Crear publicación','','primary')));
+  target.insertAdjacentHTML('beforeend',data.content.length?data.content.map(post=>postCard(post)).join(''):empty('La primera historia puede ser la tuya.','Publica una foto, cuenta una salida o comparte una ruta.',action('compose','Crear publicación','','primary')));
   addMore(data,target,'feed'); translate(target);observeRoutePreviews(main);
 }
 async function renderExplore(view) {
@@ -346,7 +347,7 @@ async function renderExplore(view) {
 async function loadRoutes(page,view=currentView) {
   const data=await api(`${routesFollowing?'/users/me/following-routes':'/routes'}?q=${encodeURIComponent(searchQuery)}&page=${page}&size=12&sort=createdAt,desc`);if(view!==currentView)return;
   const target=$('#routeItems');if(!target)return;if(!page)target.innerHTML='';
-  target.insertAdjacentHTML('beforeend',data.content.length?data.content.map(routeCard).join(''):empty('Sin rutas por aquí.','Prueba otra búsqueda o crea tu propia ruta.'));
+  target.insertAdjacentHTML('beforeend',data.content.length?data.content.map(route=>routeCard(route)).join(''):empty('Sin rutas por aquí.','Prueba otra búsqueda o crea tu propia ruta.'));
   addMore(data,target,'routes');translate(target);observeRoutePreviews(main);
 }
 async function renderPeople(view) {
@@ -374,16 +375,22 @@ async function loadConnections(page,view=currentView) {
 async function renderProfile(username,tab,view) {
   const profile=await api(`/users/${encodeURIComponent(username)}`);if(view!==currentView)return;
   const follow=await api(`/users/${encodeURIComponent(username)}/follow`);if(view!==currentView)return;
-  profileUsername=username;profileTab=['publications','routes','motorbikes'].includes(tab)?tab:'publications';
   const mine=own(username);
-  main.innerHTML=pageHeader(mine?'Mi perfil':'Perfil','',`<a class="settings-link" href="#ajustes" aria-label="Ajustes">${icon('settings')}</a>`)+`<section class="profile-header"><span class="avatar profile-avatar">${avatar(profile)}</span><div class="info"><h1 data-user-text>${escapeHtml(profile.name)}</h1><span class="muted" data-user-text>@${escapeHtml(profile.username)}</span><p data-user-text>${escapeHtml(profile.description||'')}</p><p><a href="#seguidores/${encodeURIComponent(username)}">${follow.followers} seguidores</a> · <a href="#siguiendo/${encodeURIComponent(username)}">${follow.followed} siguiendo</a></p>${!mine?action('follow',follow.following?'Dejar de seguir':'Seguir',`data-username="${escapeHtml(username)}" data-following="${follow.following}"`,'primary'):''}${mine?`<div class="actions">${action('edit-profile','Editar perfil')}${action('logout','Cerrar sesión','','ghost')}</div>`:''}</div></section><nav class="subnav" aria-label="Secciones del perfil">${[['publications','Publicaciones'],['routes','Rutas'],['motorbikes','Garaje']].map(([key,title])=>`<a class="${profileTab===key?'active':''}" href="#perfil/${encodeURIComponent(username)}/${key}">${t(title)}</a>`).join('')}</nav>${mine&&profileTab==='routes'?`<div class="actions profile-actions"><a class="primary button" href="#crear">${icon('plus')} ${t('Crear ruta')}</a></div>`:''}${mine&&profileTab==='motorbikes'?`<div class="actions">${action('add-bike','Añadir moto','','primary')}</div>`:''}<div id="profileItems" class="${profileTab==='publications'?'profile-post-grid':'grid'}"></div>`;
+  profileUsername=username;profileTab=['publications','routes','motorbikes','saved-publications','saved-routes'].includes(tab)&&(!['saved-publications','saved-routes'].includes(tab)||mine)?tab:'publications';
+  main.innerHTML=pageHeader(mine?'Mi perfil':'Perfil','',`<a class="settings-link" href="#ajustes" aria-label="Ajustes">${icon('settings')}</a>`)+`<section class="profile-header"><span class="avatar profile-avatar">${avatar(profile)}</span><div class="info"><h1 data-user-text>${escapeHtml(profile.name)}</h1><span class="muted" data-user-text>@${escapeHtml(profile.username)}</span><p data-user-text>${escapeHtml(profile.description||'')}</p><p><a href="#seguidores/${encodeURIComponent(username)}">${follow.followers} seguidores</a> · <a href="#siguiendo/${encodeURIComponent(username)}">${follow.followed} siguiendo</a></p>${!mine?action('follow',follow.following?'Dejar de seguir':'Seguir',`data-username="${escapeHtml(username)}" data-following="${follow.following}"`,'primary'):''}${mine?`<div class="actions">${action('edit-profile','Editar perfil')}${action('logout','Cerrar sesión','','ghost')}</div>`:''}</div></section><nav class="subnav" aria-label="Secciones del perfil">${[['publications','Publicaciones'],['routes','Rutas'],['motorbikes','Garaje'],...(mine?[['saved-publications','Publicaciones guardadas'],['saved-routes','Rutas guardadas']]:[])].map(([key,title])=>`<a class="${profileTab===key?'active':''}" href="#perfil/${encodeURIComponent(username)}/${key}">${t(title)}</a>`).join('')}</nav>${mine&&profileTab==='routes'?`<div class="actions profile-actions"><a class="primary button" href="#crear">${icon('plus')} ${t('Crear ruta')}</a></div>`:''}${mine&&profileTab==='motorbikes'?`<div class="actions">${action('add-bike','Añadir moto','','primary')}</div>`:''}<div id="profileItems" class="${['publications','saved-publications'].includes(profileTab)?'profile-post-grid':'grid'}"></div>`;
   await loadProfile(0,view);
 }
 async function loadProfile(page,view=currentView) {
-  const data=await api(`/users/${encodeURIComponent(profileUsername)}/${profileTab}?page=${page}&size=12&sort=id,desc`);if(view!==currentView)return;
+  const path=profileTab==='saved-publications'?'/users/me/saved-publications':profileTab==='saved-routes'?'/users/me/saved-routes':`/users/${encodeURIComponent(profileUsername)}/${profileTab}`;
+  const data=await api(`${path}?page=${page}&size=12&sort=id,desc`);if(view!==currentView)return;
   const target=$('#profileItems');if(!target)return;if(!page)target.innerHTML='';
-  const renderer=profileTab==='publications'?postCard:profileTab==='routes'?routeCard:bikeCard;
-  target.insertAdjacentHTML('beforeend',data.content.length?data.content.map(renderer).join(''):empty('Todavía no hay nada aquí.','Las publicaciones, rutas y motos aparecerán en su pestaña.'));
+  const renderer=profileTab==='publications'?postCard:profileTab==='routes'?routeCard:profileTab==='saved-publications'?post=>postCard(post,true):profileTab==='saved-routes'?route=>routeCard(route,true):bikeCard;
+  const emptyState=profileTab==='saved-publications'
+    ?empty('Todavía no guardaste publicaciones.','Guarda publicaciones desde el inicio para encontrarlas aquí.')
+    :profileTab==='saved-routes'
+      ?empty('Todavía no guardaste rutas.','Guarda cualquier ruta para encontrarla aquí.')
+      :empty('Todavía no hay nada aquí.','Las publicaciones, rutas y motos aparecerán en su pestaña.');
+  target.insertAdjacentHTML('beforeend',data.content.length?data.content.map(post=>renderer(post)).join(''):emptyState);
   addMore(data,target,'profile');translate(target);observeRoutePreviews(main);
 }
 function openDialog(html) { dialog.innerHTML=`<button type="button" class="dialog-close" data-close aria-label="Cerrar">×</button>${html}`;if(!dialog.open)dialog.showModal();translate(dialog); }
@@ -640,12 +647,12 @@ async function saveRoute(calculate) {
 async function renderRoute(id,view) {
   clearMap();
   const detail=await api(`/routes/${id}/detail`);if(view!==currentView)return;const route=detail.route;
-  main.innerHTML=pageHeader(route.name,`@${route.ownerUsername}`,`<a class="button" href="#explorar">${t('Atrás')}</a>${own(route.ownerUsername)?`<a class="primary button" href="#editar/${id}">${t('Editar ruta')}</a>`:''}`)+`<span class="tag">${route.privateRoute?t('Privada'):t('Pública')}</span><div class="stat-row"><div><strong>${distance(route.distanceKm)}</strong><small>Distancia calculada</small></div><div><strong>${duration(route.durationSeconds)}</strong><small>Tiempo estimado</small></div><div><strong>${detail.waypoints.length}</strong><small>Puntos de la ruta</small></div></div><p class="muted break-word" data-user-text>${escapeHtml(route.description||'')}</p><div id="detailMap" class="detail-map"></div><div class="detail-grid"><section><h2>Puntos de la ruta</h2>${detail.waypoints.map((p,i)=>`<div class="waypoint"><span class="number">${i+1}</span><div><b data-user-text>${escapeHtml(p.name||'Punto '+(i+1))}</b><small>${p.latitude.toFixed(5)}, ${p.longitude.toFixed(5)}</small></div></div>`).join('')}<h2 style="margin-top:30px">Publicaciones de esta ruta</h2><div id="routePublications"></div></section><aside class="card"><span class="eyebrow">A TU MANERA</span><h2>Preferencias</h2><p class="muted">Autopistas: ${route.useHighways}<br>Peajes: ${route.useTolls}<br>Curvas: ${route.useCurvature}<br>Velocidad de referencia: ${route.topSpeed} km/h</p>${own(route.ownerUsername)&&!route.privateRoute?action('publish-route','Crear publicación',`data-id="${id}"`,'primary wide'):''}${own(route.ownerUsername)?`<div class="actions" style="margin-top:16px">${action('recalculate','Recalcular',`data-id="${id}"`)}${action('delete-route','Eliminar',`data-id="${id}"`,'danger')}</div>`:''}</aside></div>`;
+  main.innerHTML=pageHeader(route.name,`@${route.ownerUsername}`,`<a class="button" href="#explorar">${t('Atrás')}</a>${own(route.ownerUsername)?`<a class="primary button" href="#editar/${id}">${t('Editar ruta')}</a>`:''}`)+`<span class="tag">${route.privateRoute?t('Privada'):t('Pública')}</span><div class="stat-row"><div><strong>${distance(route.distanceKm)}</strong><small>Distancia calculada</small></div><div><strong>${duration(route.durationSeconds)}</strong><small>Tiempo estimado</small></div><div><strong>${detail.waypoints.length}</strong><small>Puntos de la ruta</small></div></div><p class="muted break-word" data-user-text>${escapeHtml(route.description||'')}</p><div id="detailMap" class="detail-map"></div><div class="detail-grid"><section><h2>Puntos de la ruta</h2>${detail.waypoints.map((p,i)=>`<div class="waypoint"><span class="number">${i+1}</span><div><b data-user-text>${escapeHtml(p.name||'Punto '+(i+1))}</b><small>${p.latitude.toFixed(5)}, ${p.longitude.toFixed(5)}</small></div></div>`).join('')}<h2 style="margin-top:30px">Publicaciones de esta ruta</h2><div id="routePublications"></div></section><aside class="card"><span class="eyebrow">A TU MANERA</span><h2>Preferencias</h2><p class="muted">Autopistas: ${route.useHighways}<br>Peajes: ${route.useTolls}<br>Curvas: ${route.useCurvature}<br>Velocidad de referencia: ${route.topSpeed} km/h</p>${action('save-route-bookmark','Guardar ruta',`data-id="${id}"`,'wide ghost')}${own(route.ownerUsername)&&!route.privateRoute?action('publish-route','Crear publicación',`data-id="${id}"`,'primary wide'):''}${own(route.ownerUsername)?`<div class="actions" style="margin-top:16px">${action('recalculate','Recalcular',`data-id="${id}"`)}${action('delete-route','Eliminar',`data-id="${id}"`,'danger')}</div>`:''}</aside></div>`;
   initMap('detailMap');
   if(currentMap){detail.waypoints.forEach((p,i)=>L.marker([p.latitude,p.longitude],{icon:L.divIcon({className:'map-pin',html:String(i+1)})}).addTo(currentMap).bindTooltip(escapeHtml(p.name||'Punto '+(i+1))));if(detail.waypoints.length)currentMap.fitBounds(detail.waypoints.map(p=>[p.latitude,p.longitude]),{padding:[30,30],maxZoom:13});}
   if(route.calculated){try{const geometry=await api(`/routes/${id}/geometry`);if(view===currentView)drawGeometry(geometry,route);}catch(e){toast(e.message);}}
   const publications=await api(`/routes/${id}/publications?size=12&sort=id,desc`);if(view!==currentView)return;
-  $('#routePublications').innerHTML=publications.content.length?publications.content.map(postCard).join(''):'<p class="muted">Todavía no hay publicaciones vinculadas.</p>';observeRoutePreviews(main);
+  $('#routePublications').innerHTML=publications.content.length?publications.content.map(post=>postCard(post)).join(''):'<p class="muted">Todavía no hay publicaciones vinculadas.</p>';observeRoutePreviews(main);
   if((publications.page?.totalPages||1)>1)$('#routePublications').insertAdjacentHTML('beforeend',action('route-posts-more','Cargar más',`data-id="${id}" data-page="1"`));
 }
 function placeType(type) { return t(type==='PUBLIC_POI'?'Punto de interés público':type==='PRIVATE_POI'?'Punto de interés privado':'Punto de paso'); }
@@ -703,6 +710,28 @@ async function runAction(button) {
   else if(name==='logout'){if(confirm('¿Cerrar sesión?'))logout();}
   else if(name==='edit-post')await compose(await api(`/publications/${id}`));
   else if(name==='delete-post')await removeResource(`/publications/${id}`,'¿Eliminar la publicación y todos sus comentarios?');
+  else if(name==='save-publication'){
+    await api(`/users/me/saved-publications/${id}`,{method:'PUT'});
+    button.dataset.action='remove-saved-publication';button.innerHTML=icon('bookmark')+t('Quitar de publicaciones guardadas');
+    toast('Publicación guardada');
+  }
+  else if(name==='remove-saved-publication'){
+    await api(`/users/me/saved-publications/${id}`,{method:'DELETE'});
+    if(profileTab==='saved-publications'&&profileUsername===session?.id)await loadProfile(0);
+    else{button.dataset.action='save-publication';button.innerHTML=icon('bookmark')+t('Guardar publicación');}
+    toast('Publicación retirada de tus guardadas');
+  }
+  else if(name==='save-route-bookmark'){
+    await api(`/users/me/saved-routes/${id}`,{method:'PUT'});
+    button.dataset.action='remove-saved-route';button.innerHTML=icon('bookmark')+t('Quitar de rutas guardadas');
+    toast('Ruta añadida a tus rutas guardadas');
+  }
+  else if(name==='remove-saved-route'){
+    await api(`/users/me/saved-routes/${id}`,{method:'DELETE'});
+    if(profileTab==='saved-routes'&&profileUsername===session?.id)await loadProfile(0);
+    else{button.dataset.action='save-route-bookmark';button.innerHTML=icon('bookmark')+t('Guardar ruta');}
+    toast('Ruta retirada de tus rutas guardadas');
+  }
   else if(name==='publish-route'){await compose();$('#publicationForm [name=routeId]').value=String(id);}
   else if(name==='remove-photo'){composerPhoto=null;$('#photoPreview').innerHTML='';$('#publicationPhoto').value='';}
   else if(name==='post-slide'){const slides=button.closest('.post-gallery').querySelector('.post-slides');slides.scrollBy({left:Number(button.dataset.step)*slides.clientWidth,behavior:'smooth'});}
@@ -760,7 +789,7 @@ async function runAction(button) {
   }
   else if(name==='route-posts-more'){
     const page=Number(button.dataset.page),data=await api(`/routes/${id}/publications?size=12&page=${page}&sort=id,desc`);
-    button.insertAdjacentHTML('beforebegin',data.content.map(postCard).join(''));observeRoutePreviews(main);if(page+1<(data.page?.totalPages||1))button.dataset.page=String(page+1);else button.remove();
+    button.insertAdjacentHTML('beforebegin',data.content.map(post=>postCard(post)).join(''));observeRoutePreviews(main);if(page+1<(data.page?.totalPages||1))button.dataset.page=String(page+1);else button.remove();
   }
   else if(name==='more'){
     const page=Number(button.dataset.page),kind=button.dataset.kind;
