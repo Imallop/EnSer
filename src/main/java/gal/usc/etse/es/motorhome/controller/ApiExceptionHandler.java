@@ -59,4 +59,11 @@ public class ApiExceptionHandler {
     public ProblemDetail invalidInput() {
         return ProblemDetail.forStatusAndDetail(HttpStatus.BAD_REQUEST, "Los datos enviados no son válidos");
     }
+
+    @ExceptionHandler (RateLimitExceededException.class)
+    public ResponseEntity<ProblemDetail> rateLimit(RateLimitExceededException error){
+        ProblemDetail problem = ProblemDetail.forStatusAndDetail(HttpStatus.TOO_MANY_REQUESTS, error.getMessage());
+        problem.setProperty("retryAfterSeconds", error.getWaitSeconds());
+        return ResponseEntity.status(HttpStatus.TOO_MANY_REQUESTS).header("Retry-After", String.valueOf(error.getWaitSeconds())).body(problem);
+    }
 }

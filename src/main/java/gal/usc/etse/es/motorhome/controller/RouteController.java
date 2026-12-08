@@ -1,6 +1,7 @@
 package gal.usc.etse.es.motorhome.controller;
 
 import gal.usc.etse.es.motorhome.model.dto.*;
+import gal.usc.etse.es.motorhome.ratelimit.RateLimited;
 import gal.usc.etse.es.motorhome.service.RouteService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.media.Content;
@@ -9,6 +10,9 @@ import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import io.swagger.v3.oas.annotations.responses.ApiResponses;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
+
+import java.time.temporal.ChronoUnit;
+
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.web.PageableDefault;
@@ -33,8 +37,10 @@ public class RouteController {
     @ApiResponses({
             @ApiResponse(responseCode = "200", description = "Ruta calculada"),
             @ApiResponse(responseCode = "400", description = "Datos inválidos", content = @Content(schema = @Schema(implementation = ProblemDetail.class))),
+            @ApiResponse(responseCode = "429", description = "Límite de peticiones excedido", content = @Content(schema = @Schema(implementation = ProblemDetail.class))),
             @ApiResponse(responseCode = "502", description = "Error del servicio de routing", content = @Content(schema = @Schema(implementation = ProblemDetail.class)))
     })
+    @RateLimited(capacity = 20, refillTokens = 20, refillDuration = 1, refillUnit = ChronoUnit.MINUTES)
     @PostMapping("/preview")
     public RouteCalculationResponse preview(@Valid @RequestBody RoutePreviewRequest request) {
         return service.preview(request);
@@ -57,7 +63,7 @@ public class RouteController {
 
     @GetMapping
     public Page<RouteResponse> list(@PageableDefault(size = 20, sort = "id") Pageable pageable,
-            @RequestParam(defaultValue="") String q) {
+            @RequestParam(defaultValue = "") String q) {
         return q.isBlank() ? service.list(pageable) : service.search(q, pageable);
     }
 
@@ -67,7 +73,9 @@ public class RouteController {
     }
 
     @GetMapping("/{id}/detail")
-    public RouteDetailResponse detail(@PathVariable Long id) { return service.detail(id); }
+    public RouteDetailResponse detail(@PathVariable Long id) {
+        return service.detail(id);
+    }
 
     @Operation(summary = "Calcular ruta", description = "Calcula y persiste distancia, duración y geometría. Solo propietario.")
     @ApiResponses({
@@ -75,10 +83,14 @@ public class RouteController {
             @ApiResponse(responseCode = "403", description = "Sin permiso", content = @Content(schema = @Schema(implementation = ProblemDetail.class))),
             @ApiResponse(responseCode = "404", description = "Ruta no encontrada", content = @Content(schema = @Schema(implementation = ProblemDetail.class))),
             @ApiResponse(responseCode = "409", description = "La ruta no se puede calcular con los puntos actuales", content = @Content(schema = @Schema(implementation = ProblemDetail.class))),
+            @ApiResponse(responseCode = "429", description = "Límite de peticiones excedido", content = @Content(schema = @Schema(implementation = ProblemDetail.class))),
             @ApiResponse(responseCode = "502", description = "Error del servicio de routing", content = @Content(schema = @Schema(implementation = ProblemDetail.class)))
     })
+    @RateLimited(capacity = 10, refillTokens = 10, refillDuration = 1, refillUnit = ChronoUnit.MINUTES)
     @PostMapping("/{id}/calculate")
-    public RouteResponse calculate(@PathVariable Long id) { return service.calculate(id); }
+    public RouteResponse calculate(@PathVariable Long id) {
+        return service.calculate(id);
+    }
 
     @Operation(summary = "Obtener geometría GeoJSON", description = "Requiere que la ruta haya sido calculada previamente.")
     @ApiResponses({
@@ -88,12 +100,15 @@ public class RouteController {
     })
     @GetMapping(value = "/{id}/geometry", produces = "application/geo+json")
     public ResponseEntity<RouteGeometryResponse> geometry(@PathVariable Long id) {
-        return ResponseEntity.ok().contentType(MediaType.parseMediaType("application/geo+json")).body(service.geometry(id));
+        return ResponseEntity.ok().contentType(MediaType.parseMediaType("application/geo+json"))
+                .body(service.geometry(id));
     }
 
     @GetMapping("/{id}/publications")
     public Page<PublicationResponse> publications(@PathVariable Long id,
-            @PageableDefault(size = 20, sort = "id") Pageable pageable) { return service.publications(id, pageable); }
+            @PageableDefault(size = 20, sort = "id") Pageable pageable) {
+        return service.publications(id, pageable);
+    }
 
     @Operation(summary = "Actualizar ruta", description = "Solo propietario. Una ruta con publicaciones no puede pasar a privada.")
     @ApiResponses({

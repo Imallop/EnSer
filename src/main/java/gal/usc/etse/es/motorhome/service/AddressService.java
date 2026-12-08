@@ -31,7 +31,6 @@ public class AddressService {
     private final String baseUrl;
     private final HttpClient client;
     private final Map<String, List<AddressResponse>> cache = new LinkedHashMap<>();
-    private long lastRequest;
 
     @Autowired
     public AddressService(ObjectMapper mapper,
@@ -54,12 +53,7 @@ public class AddressService {
         if (cache.containsKey(q)) {
             return cache.get(q);
         }
-        long now = System.nanoTime();
-        if (lastRequest != 0 && now - lastRequest < 1_000_000_000L) {
-            throw new ResponseStatusException(HttpStatus.TOO_MANY_REQUESTS,
-                    "Espera un segundo antes de buscar otra dirección");
-        }
-        lastRequest = now;
+
         var request = HttpRequest.newBuilder(URI.create(baseUrl + "/api/?limit=5&q="
                 + URLEncoder.encode(q, StandardCharsets.UTF_8)))
                 .timeout(Duration.ofSeconds(10))
