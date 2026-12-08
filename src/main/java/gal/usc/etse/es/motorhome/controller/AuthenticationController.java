@@ -1,15 +1,21 @@
 package gal.usc.etse.es.motorhome.controller;
 
-import io.swagger.v3.oas.annotations.Operation;
-
 import gal.usc.etse.es.motorhome.model.dto.LoginRequest;
-import gal.usc.etse.es.motorhome.model.dto.TokenResponse;
 import gal.usc.etse.es.motorhome.model.dto.RefreshRequest;
-import org.springframework.http.HttpStatus;
+import gal.usc.etse.es.motorhome.model.dto.TokenResponse;
 import gal.usc.etse.es.motorhome.service.AuthenticationService;
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.media.Content;
+import io.swagger.v3.oas.annotations.media.Schema;
+import io.swagger.v3.oas.annotations.responses.ApiResponse;
+import io.swagger.v3.oas.annotations.responses.ApiResponses;
+import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
+import org.springframework.http.HttpStatus;
+import org.springframework.http.ProblemDetail;
 import org.springframework.web.bind.annotation.*;
 
+@Tag(name = "Auth", description = "Autenticación y sesión")
 @RestController
 @RequestMapping("/auth")
 public class AuthenticationController {
@@ -19,19 +25,33 @@ public class AuthenticationController {
         this.authenticationService = authenticationService;
     }
 
-    @Operation(security = {})
+    @Operation(summary = "Login", description = "Autentica con correo y contraseña y devuelve access/refresh tokens.", security = {})
+    @ApiResponses({
+            @ApiResponse(responseCode = "200", description = "Sesión iniciada"),
+            @ApiResponse(responseCode = "400", description = "Datos inválidos", content = @Content(schema = @Schema(implementation = ProblemDetail.class))),
+            @ApiResponse(responseCode = "401", description = "Credenciales incorrectas", content = @Content(schema = @Schema(implementation = ProblemDetail.class)))
+    })
     @PostMapping("/login")
     public TokenResponse login(@Valid @RequestBody LoginRequest request) {
         return authenticationService.login(request);
     }
 
-    @Operation(security = {})
+    @Operation(summary = "Renovar sesión", description = "Rota el refresh token y devuelve un nuevo access token.", security = {})
+    @ApiResponses({
+            @ApiResponse(responseCode = "200", description = "Sesión renovada"),
+            @ApiResponse(responseCode = "400", description = "Datos inválidos", content = @Content(schema = @Schema(implementation = ProblemDetail.class))),
+            @ApiResponse(responseCode = "401", description = "Refresh token inválido", content = @Content(schema = @Schema(implementation = ProblemDetail.class)))
+    })
     @PostMapping("/refresh")
     public TokenResponse refresh(@Valid @RequestBody RefreshRequest request) {
         return authenticationService.refresh(request.refreshToken());
     }
 
-    @Operation(security = {})
+    @Operation(summary = "Logout", description = "Invalida el refresh token.", security = {})
+    @ApiResponses({
+            @ApiResponse(responseCode = "204", description = "Sesión cerrada"),
+            @ApiResponse(responseCode = "400", description = "Datos inválidos", content = @Content(schema = @Schema(implementation = ProblemDetail.class)))
+    })
     @PostMapping("/logout")
     @ResponseStatus(HttpStatus.NO_CONTENT)
     public void logout(@Valid @RequestBody RefreshRequest request) {

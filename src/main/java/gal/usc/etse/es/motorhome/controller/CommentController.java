@@ -4,6 +4,7 @@ import gal.usc.etse.es.motorhome.model.dto.CommentRequest;
 import gal.usc.etse.es.motorhome.model.dto.CommentResponse;
 import gal.usc.etse.es.motorhome.service.CommentService;
 import jakarta.validation.Valid;
+import io.swagger.v3.oas.annotations.tags.Tag;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.web.PageableDefault;
@@ -12,6 +13,7 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.servlet.support.ServletUriComponentsBuilder;
 
+@Tag(name = "Comments", description = "Comentarios de publicaciones")
 @RestController
 @RequestMapping("/comments")
 public class CommentController {

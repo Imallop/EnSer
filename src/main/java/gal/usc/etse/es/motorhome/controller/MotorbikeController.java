@@ -4,6 +4,7 @@ import gal.usc.etse.es.motorhome.model.dto.MotorbikeRequest;
 import gal.usc.etse.es.motorhome.model.dto.MotorbikeResponse;
 import gal.usc.etse.es.motorhome.service.MotorbikeService;
 import jakarta.validation.Valid;
+import io.swagger.v3.oas.annotations.tags.Tag;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.web.PageableDefault;
@@ -13,6 +14,7 @@ import org.springframework.web.bind.annotation.*;
 import org.springframework.web.servlet.support.ServletUriComponentsBuilder;
 
 
+@Tag(name = "Motorbikes", description = "Motos del usuario")
 @RestController
 @RequestMapping("/motorbikes")
 public class MotorbikeController {

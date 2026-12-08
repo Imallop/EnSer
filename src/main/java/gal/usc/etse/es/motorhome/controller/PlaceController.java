@@ -5,12 +5,14 @@ import gal.usc.etse.es.motorhome.service.PlaceService;
 import jakarta.validation.Valid;
 import gal.usc.etse.es.motorhome.model.entity.PlaceType;
 import java.util.Set;
+import io.swagger.v3.oas.annotations.tags.Tag;
 import org.springframework.data.domain.*;
 import org.springframework.data.web.PageableDefault;
 import org.springframework.http.*;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.servlet.support.ServletUriComponentsBuilder;
 
+@Tag(name = "Places", description = "Lugares guardados y puntos de interés")
 @RestController
 @RequestMapping("/places")
 public class PlaceController {

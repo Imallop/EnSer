@@ -2,11 +2,19 @@ package gal.usc.etse.es.motorhome.controller;
 
 import gal.usc.etse.es.motorhome.model.dto.*;
 import gal.usc.etse.es.motorhome.service.RegistrationService;
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.media.Content;
+import io.swagger.v3.oas.annotations.media.Schema;
+import io.swagger.v3.oas.annotations.responses.ApiResponse;
+import io.swagger.v3.oas.annotations.responses.ApiResponses;
+import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
+import org.springframework.http.ProblemDetail;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 import java.net.URI;
 
+@Tag(name = "Auth", description = "Autenticación y sesión")
 @RestController
 public class RegistrationController {
     private final RegistrationService registration;
@@ -15,7 +23,12 @@ public class RegistrationController {
         this.registration = registration;
     }
 
-    @io.swagger.v3.oas.annotations.Operation(security = {})
+    @Operation(summary = "Registrar usuario", security = {})
+    @ApiResponses({
+            @ApiResponse(responseCode = "201", description = "Usuario creado"),
+            @ApiResponse(responseCode = "400", description = "Datos inválidos", content = @Content(schema = @Schema(implementation = ProblemDetail.class))),
+            @ApiResponse(responseCode = "409", description = "Usuario o correo ya registrado", content = @Content(schema = @Schema(implementation = ProblemDetail.class)))
+    })
     @PostMapping("/auth/register")
     public ResponseEntity<ProfileResponse> register(@Valid @RequestBody RegisterRequest request) {
         ProfileResponse profile = registration.register(request);

@@ -4,6 +4,7 @@ import gal.usc.etse.es.motorhome.model.dto.*;
 import gal.usc.etse.es.motorhome.service.ProfileService;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.Size;
+import io.swagger.v3.oas.annotations.tags.Tag;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Sort;
@@ -12,6 +13,7 @@ import org.springframework.http.HttpStatus;
 import org.springframework.validation.annotation.Validated;
 import org.springframework.web.bind.annotation.*;
 
+@Tag(name = "Profiles", description = "Perfiles, seguimiento y contenido guardado")
 @RestController
 @Validated
 @RequestMapping("/users")

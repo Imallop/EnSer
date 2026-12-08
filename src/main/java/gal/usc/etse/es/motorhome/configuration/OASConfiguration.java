@@ -29,14 +29,16 @@ import org.springframework.http.HttpHeaders;
 @OpenAPIDefinition(
         info = @Info(
                 title = "Motorhome API",
-                description = "Motorhome API para Enxeñaria de Servizos",
+                description = "API REST para la gestión de rutas, publicaciones y perfiles de Motorhome.",
                 summary = """
-                            Login mediante correo y contraseña. Los recursos requieren JWT.
-                            Solo el propietario puede modificar sus recursos.
+                            Autenticación con correo/contraseña mediante JWT Bearer. Los endpoints de auth/registro son públicos.
+                            Los refresh tokens permiten renovar la sesión. Salvo endpoints públicos, se requiere autenticación y,
+                            en operaciones de modificación, ser propietario del recurso.
+                            Versionado opcional: cabecera `API-Version`, parámetro `version` o media type `v` (por defecto `1.0`).
                         """,
                 contact = @Contact(
-                        name = "Victor Gallego",
-                        email = "victorjose.gallego@usc.gal"
+                        name = "Iago Mallo pena",
+                        email = "iago.mallo.pena@rai.usc.es"
                 ),
                 license = @License(
                         name = "Apache 2.0",

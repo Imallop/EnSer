@@ -4,6 +4,7 @@ import gal.usc.etse.es.motorhome.model.dto.PublicationRequest;
 import gal.usc.etse.es.motorhome.model.dto.PublicationResponse;
 import gal.usc.etse.es.motorhome.service.PublicationService;
 import jakarta.validation.Valid;
+import io.swagger.v3.oas.annotations.tags.Tag;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.web.PageableDefault;
@@ -12,6 +13,7 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.servlet.support.ServletUriComponentsBuilder;
 
+@Tag(name = "Publications", description = "Publicaciones")
 @RestController
 @RequestMapping("/publications")
 public class PublicationController {

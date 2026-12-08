@@ -3,11 +3,13 @@ package gal.usc.etse.es.motorhome.controller;
 import gal.usc.etse.es.motorhome.model.dto.*;
 import gal.usc.etse.es.motorhome.service.RouteWaypointService;
 import jakarta.validation.Valid;
+import io.swagger.v3.oas.annotations.tags.Tag;
 import org.springframework.http.*;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.servlet.support.ServletUriComponentsBuilder;
 import java.util.List;
 
+@Tag(name = "Routes", description = "Gestión y cálculo de rutas")
 @RestController
 @RequestMapping("/routes/{id}/waypoints")
 public class RouteWaypointController {

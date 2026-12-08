@@ -2,10 +2,12 @@ package gal.usc.etse.es.motorhome.controller;
 
 import gal.usc.etse.es.motorhome.model.dto.CommentResponse;
 import gal.usc.etse.es.motorhome.service.CommentService;
+import io.swagger.v3.oas.annotations.tags.Tag;
 import org.springframework.data.domain.*;
 import org.springframework.data.web.PageableDefault;
 import org.springframework.web.bind.annotation.*;
 
+@Tag(name = "Comments", description = "Comentarios de publicaciones")
 @RestController
 @RequestMapping("/publications/{id}/comments")
 public class PublicationCommentController {
