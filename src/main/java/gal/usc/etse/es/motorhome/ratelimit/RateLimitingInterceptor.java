@@ -8,8 +8,6 @@ import io.github.bucket4j.Bucket;
 import io.github.bucket4j.ConsumptionProbe;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
-import org.springframework.security.core.Authentication;
-import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.stereotype.Component;
 import org.springframework.web.method.HandlerMethod;
 import org.springframework.web.servlet.HandlerInterceptor;
@@ -36,7 +34,7 @@ public class RateLimitingInterceptor implements HandlerInterceptor {
         if (config == null)
             return true;
 
-        String key = clientKey(request) + ":" + handlerMethod.getMethod().toGenericString();
+        String key = RateLimitClientKey.fromRequest(request) + ":" + handlerMethod.getMethod().toGenericString();
         Bucket bucket = cache.get(key, k -> Bucket.builder()
                 .addLimit(Bandwidth.builder()
                         .capacity(config.capacity())
@@ -52,17 +50,7 @@ public class RateLimitingInterceptor implements HandlerInterceptor {
         long waitSeconds = Math.max(1, TimeUnit.NANOSECONDS.toSeconds(probe.getNanosToWaitForRefill()));
         response.addHeader("Retry-After", String.valueOf(waitSeconds));
         throw new RateLimitExceededException(
-                "Demasiadas peticiones a este recurso. Inténtalo de nuevo en :" + waitSeconds + "s.", waitSeconds);
-    }
-
-    private String clientKey(HttpServletRequest request) {
-        Authentication auth = SecurityContextHolder.getContext().getAuthentication();
-        if (auth != null && auth.isAuthenticated() && auth.getPrincipal() instanceof String username) {
-            return "user:" + username;
-        }
-        String forwarded = request.getHeader("X-Forwarded-For");
-        String ip = (forwarded != null && !forwarded.isBlank()) ? forwarded.split(",")[0].trim()
-                : request.getRemoteAddr();
-        return "ip:" + ip;
+                "Demasiadas peticiones a este recurso. Inténtalo de nuevo en " + waitSeconds + "s.",
+                waitSeconds);
     }
 }

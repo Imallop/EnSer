@@ -5,10 +5,8 @@ import gal.usc.etse.es.motorhome.exception.RoutingException;
 import gal.usc.etse.es.motorhome.model.dto.AddressResponse;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
-import org.springframework.http.HttpStatus;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.stereotype.Service;
-import org.springframework.web.server.ResponseStatusException;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
 
@@ -44,7 +42,7 @@ public class AddressService {
         this.client = client;
     }
 
-    // Búsqueda explícita, caché acotada y como máximo una petición externa por segundo por instancia.
+    // Búsqueda explícita con caché acotada en memoria por instancia.
     public synchronized List<AddressResponse> search(String query) {
         String q = query.strip();
         if (q.length() < 3 || q.length() > 200) {

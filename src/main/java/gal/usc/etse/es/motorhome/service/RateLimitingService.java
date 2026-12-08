@@ -10,8 +10,10 @@ import java.time.Duration;
 
 @Service
 public class RateLimitingService {
-    private final Cache<String, Bucket> cache = Caffeine.newBuilder().maximumSize(100_000)
-            .expireAfterAccess(Duration.ofHours(2)).build();
+    private final Cache<String, Bucket> cache = Caffeine.newBuilder()
+            .maximumSize(100_000)
+            .expireAfterAccess(Duration.ofHours(2))
+            .build();
 
     public Bucket resolveBucket(String key) {
         return cache.get(key, k -> defaultBucket());
@@ -21,11 +23,11 @@ public class RateLimitingService {
         return Bucket.builder()
                 .addLimit(Bandwidth.builder()
                         .capacity(120)
-                        .refillGreedy(120, java.time.Duration.ofMinutes(1))
+                        .refillGreedy(120, Duration.ofMinutes(1))
                         .build())
                 .addLimit(Bandwidth.builder()
                         .capacity(3000)
-                        .refillIntervally(3000, java.time.Duration.ofDays(1))
+                        .refillIntervally(3000, Duration.ofDays(1))
                         .build())
                 .build();
     }

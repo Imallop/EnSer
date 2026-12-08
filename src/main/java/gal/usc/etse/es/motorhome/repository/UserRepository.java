@@ -30,5 +30,5 @@ public interface UserRepository extends JpaRepository<User, String> {
     @Query("select u from User u where u.username = :username")
     Optional<User> findForUpdate(@Param("username") String username);
 
-    Optional<User> findByEmail(String email);
+    Optional<User> findByEmailIgnoreCase(String email);
 }

@@ -14,7 +14,6 @@ import jakarta.persistence.ManyToOne;
 import jakarta.persistence.OneToMany;
 import jakarta.persistence.Table;
 import jakarta.persistence.CascadeType;
-import jakarta.validation.constraints.AssertTrue;
 
 import java.time.LocalDateTime;
 import java.util.ArrayList;
@@ -68,10 +67,5 @@ public class Publication {
         this.content = content;
         this.photo = photo;
         this.createdAt = createdAt;
-    }
-
-    @AssertTrue(message = "Una publicación debe incluir al menos una ruta, una foto o comentarios iniciales")
-    public boolean isPublicationContentPresent() {
-        return route != null || photo != null || content != null;
     }
 }

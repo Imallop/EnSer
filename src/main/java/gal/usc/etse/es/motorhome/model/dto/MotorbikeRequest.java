@@ -7,7 +7,7 @@ public record MotorbikeRequest(
         @NotBlank String brand,
         @NotBlank String model,
         @NotNull @Min(1885) Integer year,
-        @Size(max = 2097152) byte[] photo,
+        @Size(max = 2097152) @io.swagger.v3.oas.annotations.media.Schema(description = "Foto en binario (JPEG, PNG o WebP), máximo 2 MB") byte[] photo,
         @Positive Integer displacementCc,
         @Positive Double powerCv,
         @Positive Double weightKg,
